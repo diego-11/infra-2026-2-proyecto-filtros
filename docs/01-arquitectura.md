@@ -341,3 +341,31 @@ Una fila por lote completado sin fallos. El archivo se crea con cabecera si no e
 
 El throughput es $X = \texttt{imagenes}/\texttt{segundos}$. Con las filas de distintos $R$ se calculan la aceleración
 $S(R) = X(R)/X(1)$ y la eficiencia $E(R) = S(R)/R$, que se analizan en el apartado de resultados.
+
+## 8. Tecnologías usadas y decisiones que se apartan del enunciado
+
+### 8.1 Qué se usa y qué no
+
+| Parte | Tecnología | Lo que no se usa |
+|---|---|---|
+| Motor (`motor/`) | C++17, biblioteca estándar y OpenMP (`<omp.h>`); `Makefile` con `-std=c++17 -O2 -Wall -Wextra -fopenmp` | Ninguna biblioteca de imágenes ni de álgebra: la lectura y escritura de PPM y PGM y los seis filtros son código propio |
+| Trabajador (`trabajador/`) | Python 3.12 con la biblioteca estándar: `http.server` (`ThreadingHTTPServer`), `subprocess`, `threading`, `re`, `urllib.parse` | Sin `pip`, sin *framework* web, sin bibliotecas de imágenes. No procesa píxeles: pasa los bytes al binario por `stdin` y devuelve su `stdout` |
+| Despachador (`despachador/`) | Python 3.12 con la biblioteca estándar: `http.client`, `concurrent.futures`, `csv`, `subprocess` (para el generador en C++) | Igual: sin dependencias externas. Solo lee y escribe bytes y mira el número mágico de la respuesta |
+| Imágenes de contenedor | `debian:bookworm-slim` (compilación) y `python:3.12-slim-bookworm` con `libgomp1` (ejecución) | Ningún `pip install` ni paquete de imágenes en las dos imágenes |
+
+Se comprobó recorriendo las importaciones de todos los `.py` del repositorio: solo aparecen módulos
+de la biblioteca estándar. El generador de la imagen de medición también está en C++ (`motor/bench/generar.cpp`).
+
+### 8.2 Decisiones que se apartan de lo esperado y su justificación
+
+| Decisión | Por qué | Dónde se detalla |
+|---|---|---|
+| Perfilado con `/usr/bin/time -v` en lugar de `perf` | `perf` no está instalado en el entorno WSL2 de las mediciones del motor | [02-motor.md](./02-motor.md) §8.2 |
+| El motor en C++ **no pasa por el análisis de SonarQube** | La edición Community no analiza C++ (el servidor lo avisa). Se compensa con la compilación `-Wall -Wextra -Werror` y las pruebas byte a byte | [03-despliegue.md](./03-despliegue.md) §7.1 |
+| Los dos hallazgos corregidos con antes y después están en manifiestos de Kubernetes, no en Python | El único hallazgo en Python (`python:S5332`, HTTP sin TLS) es una decisión de diseño aceptada para tráfico interno `ClusterIP`, no un defecto que se corrija con un cambio de código | [03-despliegue.md](./03-despliegue.md) §7.4 |
+| `-Werror` en el flujo de Actions y en los `Dockerfile`, y no en el `Makefile` | Es más estricto que `-Wall -Wextra`: ninguna imagen ni ejecución del flujo avanza con un aviso. En local el `Makefile` usa las banderas del enunciado | [03-despliegue.md](./03-despliegue.md) §1 y §6.1 |
+| Las mediciones salen de tres máquinas distintas (motor, servicio local y GKE) | Es el equipo disponible de cada integrante; por eso solo se comparan tendencias y no cifras absolutas | [02-motor.md](./02-motor.md) §4 y [03-despliegue.md](./03-despliegue.md) §4.4 y §5.5 |
+| Nodos privados con Cloud NAT y redes autorizadas en GKE | La política de la organización prohíbe VM con IP pública | [03-despliegue.md](./03-despliegue.md) §5.4 |
+| Workload Identity Federation en vez de una llave JSON de cuenta de servicio | Evita guardar una credencial de larga duración en GitHub y en el repositorio | [03-despliegue.md](./03-despliegue.md) §6.3 |
+| Una sesión adicional de GKE variando los hilos por réplica (`mediciones/servicio-hilos.csv`) | Responde con datos si conviene más hilos o más réplicas, más allá de los cuatro escenarios pedidos | [03-despliegue.md](./03-despliegue.md) §5.6 |
+

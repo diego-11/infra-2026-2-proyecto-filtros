@@ -51,5 +51,6 @@ El identificador del equipo, el repositorio y los correos están en el
 | SonarQube versionado y dos hallazgos corregidos | [03](./03-despliegue.md) §7 |
 | *Throughput* de los cuatro escenarios | [03](./03-despliegue.md) §4.4 y §5.5 |
 | Hilos o réplicas | [03](./03-despliegue.md) §5.6 y [04](./04-conclusiones.md) §3.2 |
+| Tecnologías usadas y decisiones que se apartan del enunciado, justificadas | [01](./01-arquitectura.md) §8 |
 | Gasto de GCP y evidencia de que el clúster se eliminó | [03](./03-despliegue.md) §5.5 y `mediciones/evidencias/eliminacion-cluster*.txt` |
 | Lectura crítica, lo que no funcionó, límites y mejoras | [04](./04-conclusiones.md) §4 a §7 |

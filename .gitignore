@@ -35,3 +35,10 @@ sonar-token*
 # Evidencia del análisis de Sonar en CI: vive como artefacto del flujo, no se versiona
 calidad/evidencia/ci-*
 analisis-sonar.log
+
+# Otros archivos de credenciales y de trabajo del escáner
+*.pem
+*.p12
+*.key
+kubeconfig
+.scannerwork/

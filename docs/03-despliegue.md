@@ -294,6 +294,23 @@ medio del motor por imagen) dio estos valores:
 | 1 | 43.0 ms | 2.75 s | 2.79 s |
 | 4 | 57.2 ms | 0.91 s | 1.14 s |
 
+Los 43.0 y 57.2 ms de esta tabla salen de una corrida adicional cuyo registro no se guardó. Para
+dejar evidencia en el repositorio se repitió después, en la misma máquina, con las mismas órdenes
+de §4.1 y alternando 1 y 4 trabajadores, tres corridas por configuración (registros del despachador
+en `mediciones/evidencias/local-despachador-{1,4}t-corrida{1,2,3}.log`):
+
+| Trabajadores | Motor por imagen (3 corridas) | Mediana | Lote (3 corridas) | Mediana |
+|---:|---|---:|---|---:|
+| 1 | 39.3, 40.8, 43.1 ms | 40.8 ms | 2.568, 2.643, 2.798 s | 2.643 s |
+| 4 | 50.4, 56.5, 56.7 ms | 56.5 ms | 0.976, 1.226, 1.265 s | 1.226 s |
+
+Reproduce lo que importa: el motor se hace cerca de un 38 % más lento con 4 trabajadores (de
+40.8 a 56.5 ms; el 33 % de arriba sale de 43.0 a 57.2) y el lote con 1 trabajador coincide con $64\,t_m$ ($64\times40.8=2.61$ s frente a
+2.643 s). La mediana del lote con 4 trabajadores (1.226 s) queda por encima del rango de las cinco
+corridas de §4.4 (1.047–1.177 s): la variación entre corridas y sesiones es de un 5 a un 10 %. Estas
+tres repeticiones **no se añadieron** a `mediciones/servicio.csv`, para no mezclar sesiones; las
+cifras del informe siguen siendo las de §4.4.
+
 Dos efectos explican por qué se llega a $S=2.37$ y no a 4:
 
 1. **Cada motor se vuelve un 33 % más lento** (43.0 ms → 57.2 ms) cuando corren
@@ -376,6 +393,7 @@ vCPU es un hilo de hardware (dos vCPU son un núcleo físico con SMT).
 | Trabajador, memoria | 256 MiB | 256 MiB | Pico medido: **84 MiB** con el lote completo y 8 clientes simultáneos. |
 | Despachador, CPU | 1 | 1 | Es un solo proceso de Python. |
 | Despachador, memoria | 256 MiB | 1 GiB | Ver el recuadro de abajo. |
+| Trabajador y despachador, disco efímero | 64 MiB | 256 MiB | Ninguno escribe en el disco del contenedor (raíz de solo lectura; el lote va al PVC), solo caen los registros. El límite evita que un bucle de errores llene el disco del nodo (SonarQube `kubernetes:S6897` y `S6870`, §7.4). |
 
 > **Un error que la prueba local evitó.** El despachador se puso primero con
 > 256 MiB de límite y el Job murió con `OOMKilled`. Su memoria anónima es de unos
