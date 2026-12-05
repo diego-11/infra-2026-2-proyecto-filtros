@@ -3,15 +3,28 @@
 Motor de filtros en C++ con OpenMP, un trabajador que lo expone por HTTP y un
 despachador que reparte el lote entre varios trabajadores.
 
+## Identificación del equipo y del repositorio
+
+| Dato | Valor |
+|---|---|
+| Curso | Infraestructuras Paralelas y Distribuidas, Universidad del Valle (proyecto final, 2026-2) |
+| Repositorio | <https://github.com/diego-11/infra-2026-2-proyecto-filtros> |
+| Informe | [`docs/README.md`](docs/README.md) (índice y mapa contra la rúbrica) |
+
 ## Integrantes
 
-| Nombre completo | Código | Correo institucional |
+| Nombre completo | Código estudiantil | Correo institucional |
 |---|---|---|
-| Diego Andrés Bolaños | 2379918 |  |
-| Nicolás Chaparro | 2380530 |  |
-| Josué Jacinto Zambrano | 2380741 |  |
+| Diego Andrés Bolaños | 2379918 | [PENDIENTE: correo institucional] |
+| Nicolás Chaparro | 2380530 | [PENDIENTE: correo institucional] |
+| Josué Jacinto Zambrano | 2380741 | [PENDIENTE: correo institucional] |
 
-El informe está en [`docs/`](docs/).
+> **Antes de entregar:** escribir el correo institucional de cada integrante y
+> comprobar que los nombres estén completos (con ambos apellidos), tal como
+> figuran en la matrícula.
+
+El informe está en [`docs/README.md`](docs/README.md): allí están el índice de sus
+cuatro archivos y la tabla que dice en qué sección se atiende cada criterio.
 
 ## Qué trae el repositorio
 
@@ -28,7 +41,7 @@ deploy/nube/      los manifiestos y scripts del clúster (GKE)
 .github/workflows/ el flujo de integración y despliegue continuos
 calidad/          SonarQube local (contenedor), su script y la evidencia del análisis
 sonar-project.properties  configuración del análisis de calidad
-docs/             el informe, en cuatro archivos más el índice
+docs/             el informe: un índice (README.md) y cuatro archivos temáticos
 ```
 
 De los filtros vienen resueltos la escala de grises y el desenfoque de caja de
@@ -67,7 +80,7 @@ trabajan con cualquiera de los dos.
 ## Las pruebas
 
 ```console
-$ make test
+$ make test      # extracto de la salida; el registro completo está en mediciones/evidencias/pruebas.txt
 Salida esperada, calculada aparte:
   ok    gris sobre la imagen de prueba
   ok    caja sobre la imagen de prueba
@@ -215,4 +228,5 @@ absolutas. En una segunda sesión se varió el número de hilos por réplica: co
 misma cantidad de hilos, 3 réplicas de 1 hilo (1.768 s) fueron 2.1 veces más
 rápidas que una réplica de 3 hilos (3.723 s); el detalle está en
 [`docs/03-despliegue.md`](docs/03-despliegue.md) §5.6. El gasto en el tablero de
-facturación fue de USD 0.25 la primera sesión; el de la segunda está pendiente.
+facturación fue de USD 0.25 la primera sesión; el de la segunda es
+`[PENDIENTE: gasto del tablero de facturación]`.

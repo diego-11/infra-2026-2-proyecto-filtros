@@ -111,7 +111,23 @@ $$R \cdot h \cdot m \le P$$
 
 para no sobresuscribir la CPU. El trabajador hace cumplir $m$ con un semáforo: la petición número $m+1$ espera un cupo hasta
 `ESPERA_COLA_S` segundos, y si no lo consigue recibe `503` con `Retry-After`. Con los valores de la imagen ($h=2$, $m=1$), cuatro
-réplicas en la máquina de medición (12 hilos) usan 8. Estas cotas se contrastarán con las mediciones del servicio.
+réplicas en la máquina de medición (12 hilos) usan 8.
+
+Esas cotas se contrastaron con las mediciones del servicio ([03-despliegue.md](./03-despliegue.md)
+§4.4 y §5.5). Con $c=8$ y $m=1$ el mínimo es $R$, y $\bar t$ es el tiempo medio del motor por imagen
+que reporta el despachador (`X-Tiempo-Ms`):
+
+| Escenario | $R$ | $\bar t$ | Cota $R/\bar t$ | $X$ medido | $X$ medido / cota |
+|---|---:|---:|---:|---:|---:|
+| GKE, 1 réplica | 1 | 48.6 ms | 20.6 imágenes/s | 20.27 | 0.99 |
+| Local, 4 trabajadores | 4 | 57.2 ms | 69.9 imágenes/s | 57.04 | 0.82 |
+| GKE, 3 réplicas | 3 | 47.5 ms | 63.2 imágenes/s | 48.82 | 0.77 |
+
+Con una réplica el servicio llega a la cota (el reparto por HTTP casi no cuesta). Con varias queda en
+el 77 a 82 % de ella: la cota no incluye al despachador, a la red ni a la cola final del lote, que
+aportan el resto ([04-conclusiones.md](./04-conclusiones.md) §4). Con 1 trabajador local la cota
+(23.3 imágenes/s con $\bar t=43.0$ ms) queda un 4 % por debajo de lo medido (24.08), porque $\bar t$
+sale de una corrida adicional y no de la mediana de las cinco.
 
 ## 6. Contrato HTTP del trabajador
 

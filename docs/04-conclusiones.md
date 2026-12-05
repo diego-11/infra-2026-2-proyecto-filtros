@@ -1,15 +1,19 @@
 # Conclusiones
 
-Este archivo resume el estado del proyecto hasta la sección 7 del enunciado:
+Este archivo cierra el informe. Resume lo construido y lo medido, lee las cifras de
+forma integrada (motor, servicio local y GKE), cuenta lo que se intentó y no
+funcionó, fija los límites técnicos encontrados y propone qué se haría distinto.
+Lo construido:
 
-- los filtros nuevos en C++;
-- la paralelización con OpenMP;
-- la instrumentación y la optimización de localidad;
+- los filtros nuevos en C++ y su paralelización con OpenMP, con la instrumentación y la
+  optimización de localidad medida antes y después;
 - la arquitectura del servicio, con su trabajador y su despachador;
-- el despliegue local con Docker Compose y el despliegue en GKE.
+- el despliegue local con Docker Compose y el despliegue en GKE, con el flujo de
+  GitHub Actions que lo automatiza;
+- SonarQube, con dos hallazgos corregidos.
 
-El flujo de GitHub Actions se ejecutó en GitHub con el clúster apagado y encendido,
-y SonarQube se ejecutó en un contenedor local, con dos hallazgos corregidos.
+Lo único que falta es un dato externo: `[PENDIENTE: gasto de la segunda sesión de GKE,
+del tablero de facturación de GCP]` (ver la sección 8).
 
 ## 1. Los filtros y su corrección
 
@@ -18,8 +22,9 @@ ecualización y Otsu— están implementados en versión secuencial y paralela. 
 corrección no se apoya en comparar la versión paralela consigo misma: las
 salidas esperadas de `motor/tests/datos/` se calcularon con una implementación
 aparte de las mismas definiciones, y `comparar` decide byte a byte. Además, la
-versión paralela se compara contra la secuencial con 1 y 8 hilos, y la cadena
-completa con las dos.
+versión paralela se compara contra la secuencial con 1, 2, 4 y 8 hilos, y la
+cadena completa con los mismos cuatro valores (registro en
+`mediciones/evidencias/pruebas.txt`).
 
 Esa forma de probar encontró el punto delicado del proyecto: dos versiones
 pueden producir el mismo resultado visual y no el mismo archivo. Por eso las
@@ -149,12 +154,141 @@ escribe archivos temporales y no guarda estado, y solo el despachador ve
 `datos/` y `mediciones/`. Escalar trabajadores no multiplica los accesos al
 disco.
 
-## 4. Limitaciones y trabajo pendiente
+## 4. Lectura integrada: dónde se va el tiempo
+
+Las tres capas miden cosas distintas y por eso conviene leerlas juntas. Las
+fracciones que siguen salen de las cifras ya presentadas y se marcan como
+**derivadas** cuando no se midieron por separado.
+
+| Capa | Qué limita | Evidencia |
+|---|---|---|
+| Un filtro dentro del motor | Ancho de banda de memoria, no los núcleos | $E(8)$ del gaussiano: 0.23; con bloques de filas, 0.46 ([02-motor.md](./02-motor.md) §5 y §8) |
+| Un trabajador con 1 imagen a la vez | CPU del motor | El lote coincide con $64\,t_m$: $64\times43.0\,\text{ms}=2.75$ s frente a 2.66–2.82 s medidos |
+| Varios trabajadores en una máquina | Competencia por núcleos y caché entre motores, más el despachador | El motor por imagen sube de 43.0 a 57.2 ms; $S=2.37$ en vez de 4 |
+| Varias réplicas en nodos distintos | El despachador, el reparto por conexión y la cola final | El motor por imagen casi no cambia (48.6 a 47.5 ms), pero 0.30 s del lote (23 %) no son motor |
+
+**CPU frente a memoria.** Dentro del motor, `gris`, `caja` y `sobel` recorren la
+imagen una vez y rinden $E(8)$ entre 0.45 y 0.53: el cómputo por píxel es
+pequeño y el bus de memoria se satura antes que los núcleos. El gaussiano
+separable lo hace evidente porque escribe y relee 384 MiB de intermedio
+($E(8)=0.23$); al recorrerlo por bloques el intermedio cabe en caché y el
+speedup pasa de 1.88 a 3.67. Es la misma limitación que reaparece, con otra
+forma, cuando cuatro motores comparten una máquina.
+
+**Entrada/salida y red.** Cada imagen de $1024\times1024$ viaja como unos 3 MiB de
+entrada (PPM) y vuelve como 1 MiB (PGM). Con el throughput medido, el
+despachador mueve $57.04\times4\approx228$ MiB/s en local con 4 trabajadores
+y $48.82\times4\approx195$ MiB/s en GKE con 3 réplicas, todo por **un solo proceso
+de Python** que lee del volumen, envía, recibe y escribe. Con 1 trabajador esa
+parte pesa cerca del 2 % del lote; con 4 pasa a unos 0.23 s (≈ 20 %), y con 3
+réplicas en GKE a unos 0.30 s (23 %). Estas fracciones son **derivadas por
+diferencia**: son compatibles con el despachador, con `kube-proxy` y con la cola
+final del lote, pero no se midió cuál pesa más (sección 7, mejoras 5 y 6).
+
+**Qué escala y qué no.** Para el servicio, la fracción que escala con el número
+de réplicas $R$ sale de despejar $f$ en
+$S(R)=\dfrac{1}{(1-f)+f/R}$:
+
+$$f_{\text{local}}=\frac{1-1/2.37}{1-1/4}=0.77,\qquad
+f_{\text{GKE}}=\frac{1-1/2.41}{1-1/3}=0.88$$
+
+La parte que no escala es un 23 % en local y un 12 % en GKE. No es una fracción
+secuencial pura: mezcla la competencia entre motores (en local) y el
+despachador. Que en GKE sea menor es coherente con que cada réplica tiene su
+nodo, pero las máquinas y el número de réplicas son distintos, así que es una
+tendencia y no una comparación exacta.
+
+**Hilos o réplicas.** A igual cantidad de hilos, repartirlos en réplicas fue 2.1
+veces más rápido (§3.2). Dentro de una réplica el segundo hilo ayudó y el tercero
+no; no se averiguó por qué. Para esta carga y estos nodos conviene escalar
+réplicas y dejar 2 hilos por réplica.
+
+## 5. Qué se intentó y no funcionó
+
+Cada punto tiene su evidencia en el repositorio; se cuentan porque cambiaron el
+diseño.
+
+| Intento | Qué pasó | Qué se hizo | Evidencia |
+|---|---|---|---|
+| Histograma con un acumulador compartido (`atomic`) | No escala: con 4 hilos (61.5 ms) tarda más que con 2 (58.6 ms); $E(8)=0.18$. Todos los hilos incrementan las mismas líneas de caché | Un histograma privado por hilo, con relleno de 64 bytes contra el *false sharing*: 10.8× más rápido con 8 hilos | [02-motor.md](./02-motor.md) §7 |
+| Gaussiano separable recorrido en dos pasadas completas | Es el filtro que peor escala ($E(8)=0.23$) porque el intermedio no cabe en caché | Variante por bloques de filas: 2.57× más rápida con 8 hilos | [02-motor.md](./02-motor.md) §8 |
+| Medir con `perf` | No está instalado en el entorno WSL2 de las mediciones | Se usó `/usr/bin/time -v` (RSS, fallos de página, tiempo de sistema) | [02-motor.md](./02-motor.md) §8.2 |
+| Despachador con 256 MiB de memoria | El Job murió con `OOMKilled`: el límite del cgroup también cuenta la caché de página de los ~270 MiB del lote, y su memoria anónima es de ~37 MiB | 1 GiB de límite (margen de 3 veces); se descubrió en la prueba local y no en GKE | [03-despliegue.md](./03-despliegue.md) §5.2 |
+| `TRABAJADORES=auto` detrás de un `Service` | Detrás de un `ClusterIP` el DNS devuelve una sola IP virtual, así que declaraba siempre 1 trabajador | En la nube el valor es explícito: `medir.sh` lo toma de las réplicas listas | [03-despliegue.md](./03-despliegue.md) §5.3 |
+| Repartir las réplicas con `ScheduleAnyway` | Con 1 hilo por réplica (1 CPU) caben varias réplicas por nodo y el planificador puso dos juntas, lo que falsea la medición | `topologySpreadConstraints` con `DoNotSchedule`: un pod por nodo | `deploy/nube/02-trabajador-deployment.yaml` |
+| Crear el clúster por primera vez | `cluster.sh` falló dos veces por restricciones del proyecto: no había red `default` y la política de la organización prohíbe IP pública en las VM | Nodos privados con Cloud NAT, Private Google Access y redes autorizadas; el script los crea y los elimina | [03-despliegue.md](./03-despliegue.md) §5.4 |
+| Primera campaña local de 1 trabajador | Arrancó con el lote vacío y lo generó sola (2.766 s) | La corrida se descartó y la campaña se repitió desde una tabla vacía | [03-despliegue.md](./03-despliegue.md) §4.4 |
+| Tercer hilo por réplica | No mejora: 1 hilo y 3 hilos dan lo mismo (3.736 s y 3.723 s) | Quedó documentado sin causa probada; se fijó 2 hilos | [03-despliegue.md](./03-despliegue.md) §5.6 |
+| Analizar el motor en C++ con SonarQube | La edición Community no analiza C++ (lo avisa el propio servidor) | Se declara; el motor se controla con `-Wall -Wextra -Werror` y las pruebas byte a byte | [03-despliegue.md](./03-despliegue.md) §7.1 |
+
+## 6. Límites técnicos encontrados
+
+- **Ley de Amdahl y ancho de banda de memoria.** Con 8 hilos la cadena completa
+  llega a $S(8)=2.16$ ($f\approx0.62$): la etapa más costosa, el gaussiano,
+  fija el techo. El barrido secuencial de Otsu pesa menos del 0.1 % y no es la
+  causa; lo es el tráfico de memoria ([02-motor.md](./02-motor.md) §9).
+- **Hilos de hardware compartidos.** En el motor, 8 hilos sobre 6 núcleos
+  físicos comparten L1/L2. En GCP, un vCPU es un hilo de hardware y los 4 vCPU
+  de un `e2-standard-4` son 2 núcleos físicos con SMT; es la hipótesis más
+  natural de que GKE con 1 réplica sea 18.8 % más lento y de que el tercer hilo
+  no aporte, pero **no se aisló** ni se probó con otro tipo de máquina.
+- **Reparto de `kube-proxy` por conexión.** Un `Service` `ClusterIP` elige la
+  réplica al abrir cada conexión; por eso el despachador abre una conexión nueva
+  por imagen. El reparto es aleatorio, así que una réplica puede tener cola
+  mientras otra está libre. No se midió el desbalance.
+- **Un despachador de Python.** Es un único proceso que mueve del orden de
+  200 MiB/s (derivado, sección 4). No se midió su límite, pero ya es el término
+  que más pesa cuando se agregan trabajadores.
+- **Tamaño de la muestra y variación.** 5 corridas por configuración, con una
+  variación entre sesiones de 5 a 8 % para la misma configuración; por eso solo
+  se comparan cifras de una misma sesión.
+- **Máquinas distintas.** El motor se midió en un Ryzen 5 4600G sobre WSL2, el
+  servicio local en un Ryzen 5 5500U nativo y GKE en `e2-standard-4`. Se
+  comparan tendencias, no cifras absolutas.
+- **HTTP sin TLS** entre el despachador y el trabajador (`python:S5332`):
+  aceptado por ser tráfico interno de un `ClusterIP`.
+
+## 7. Qué se haría distinto con más tiempo
+
+Son propuestas concretas y ninguna se midió; cada una indica qué cifra la
+confirmaría.
+
+1. **Usar el gaussiano por bloques en la cadena del lote.** Ya existe,
+   produce los mismos bytes y fue 2.57× más rápido con 8 hilos; hoy la cadena usa
+   el separable sin bloques. Se confirma repitiendo la medición del servicio.
+2. **Vectorizar el motor.** Los núcleos de `gris`, `caja` y la pasada horizontal
+   del gaussiano son bucles sobre bytes contiguos; `#pragma omp simd` o
+   instrucciones AVX2 reducirían el tiempo por píxel. Dado que el límite es la
+   memoria, la ganancia debe medirse: puede quedar acotada por el bus.
+3. **Evitar el arranque de un proceso por imagen.** `X-Tiempo-Ms` incluye el
+   arranque del binario y los *pipes*. Mantener el motor como proceso
+   persistente (o una biblioteca cargada una vez) eliminaría ese costo fijo,
+   conservando el cómputo en C++.
+4. **Probar otro tipo de máquina** con núcleos físicos dedicados y 4 hilos o más
+   por réplica, para aclarar la hipótesis del SMT y el tercer hilo.
+5. **Aislar el despachador.** Medir el mismo lote con un trabajador que devuelva
+   la imagen sin procesarla daría el costo del despachador y de la red sin motor;
+   con un despachador por réplica o conexiones persistentes se vería cuánto pesa
+   el reparto por conexión de `kube-proxy`.
+6. **Balanceo con conocimiento del trabajador.** Un `Service` *headless* y un
+   reparto por cola (cada hilo pide a la réplica con menos imágenes en vuelo)
+   evitaría que una réplica espere mientras otra está libre.
+7. **Más corridas y una sola sesión.** Más de 5 repeticiones, con todas las
+   configuraciones en la misma sesión, para estrechar la dispersión de 5 a 8 %.
+8. **Calidad de código del motor.** Complementar SonarQube Community, que no
+   analiza C++, con un analizador estático gratuito para C++, y validar el tamaño
+   declarado en la cabecera PPM antes de reservar memoria (al leer el código se
+   vio que `imagen.cpp` reserva según la cabecera antes de comprobar el tamaño; no
+   se probó como vulnerabilidad).
+9. **TLS entre pods** (malla de servicio o equivalente), que cerraría el hallazgo
+   abierto `python:S5332`.
+
+## 8. Limitaciones y datos pendientes
 
 - **Gasto en GKE.** La primera sesión costó USD 0.25 según el tablero de
   facturación (Compute Engine 0.16, Kubernetes Engine 0.05, Networking 0.03),
   consultado el mismo día. **El gasto de la segunda sesión todavía no aparece** en
-  el tablero y está pendiente. El tablero actualiza con horas de retraso, así que
+  el tablero: `[PENDIENTE: gasto de la segunda sesión, del tablero de facturación]`. El tablero actualiza con horas de retraso, así que
   las cifras podrían ajustarse. El clúster se eliminó tras cada sesión (evidencia
   en `mediciones/evidencias/eliminacion-cluster.txt` y `eliminacion-cluster-2.txt`).
 - **Las mediciones de GKE y las locales salen de entornos distintos** (nodos
@@ -172,7 +306,7 @@ disco.
   autenticación con Workload Identity Federation, la publicación, el acceso al
   clúster por el punto DNS y el `rollout` 3/3 (corrida `47551688422`), y con el
   clúster apagado el flujo publica pero declara que no desplegó (corrida
-  `47547942806`). Queda pendiente solo el gasto de la sesión del tablero.
+  `47547942806`). Del flujo no queda nada pendiente.
 - **SonarQube (sección 9): análisis local, sin C++.** Se analizó con la imagen oficial
   `sonarqube:community` y el escáner oficial ([03-despliegue.md](./03-despliegue.md) §7): 6
   hallazgos antes, 1 después de corregir dos reglas de Kubernetes (token de la API montado sin
@@ -191,7 +325,7 @@ disco.
   `gaussiano_bloques` produce los mismos bytes y escala mejor. Falta decidir
   si se adopta en la cadena del lote.
 
-## 5. Cierre
+## 9. Cierre
 
 El motor cumple lo que pide el enunciado: filtros correctos, salida paralela
 idéntica byte a byte, mediciones con metodología común y una optimización de
@@ -202,5 +336,5 @@ imágenes/s frente a 20.3 con una réplica (speedup 2.41), sin reescribir la
 aplicación: la separación entre cómputo, transporte y almacenamiento se
 trasladó tal cual. Con la misma cantidad de hilos, repartirlos en réplicas fue
 2.1 veces más rápido que concentrarlos en una (§3.2). La primera sesión de GKE
-costó USD 0.25 según el tablero de facturación; el gasto de la segunda está
-pendiente.
+costó USD 0.25 según el tablero de facturación; el gasto de la segunda es
+`[PENDIENTE: gasto del tablero de facturación]`.

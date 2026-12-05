@@ -12,7 +12,7 @@ sin medir lo dice.
 | `deploy/local/docker-compose.yml` y medición con 1 y 4 trabajadores | Hecho y medido (§4) |
 | Flujo de GitHub Actions (`.github/workflows/ci-cd.yml`) | Ejecutado en GitHub: pruebas, publicación de imágenes y rama «clúster apagado» verificadas (§6.6). Verificada también la corrida con el clúster encendido: acceso por DNS, permisos y `rollout status` (§6.6) |
 | SonarQube (`sonar-project.properties`, `calidad/`, `.github/workflows/calidad.yml`) | Análisis local ejecutado antes y después de corregir 2 hallazgos de Kubernetes (§7); C++ no lo analiza la edición Community; el flujo de GitHub (contenedor dentro del ejecutor) ejecutado en GitHub, corrida `47557697725` (§7.6) |
-| Manifiestos y scripts de `deploy/nube/` | Desplegados y medidos en GKE con 1 y 3 réplicas y con 1, 2 y 3 hilos por réplica (§5.5 y §5.6); clúster eliminado tras cada sesión. Gasto: USD 0.25 la primera sesión; la segunda, pendiente (§5.5) |
+| Manifiestos y scripts de `deploy/nube/` | Desplegados y medidos en GKE con 1 y 3 réplicas y con 1, 2 y 3 hilos por réplica (§5.5 y §5.6); clúster eliminado tras cada sesión. Gasto: USD 0.25 la primera sesión; la segunda, `[PENDIENTE: gasto del tablero de facturación]` (§5.5) |
 
 ## 1. Imágenes
 
@@ -327,7 +327,8 @@ con 1 y 3 réplicas (§5.5); en la segunda, con distintos hilos por réplica
 (§5.6). El clúster se eliminó al terminar cada una y la verificación de que no
 queda nada está en `mediciones/evidencias/eliminacion-cluster.txt` y
 `eliminacion-cluster-2.txt`. El gasto, tomado del tablero de facturación de GCP,
-se registra en §5.5; el de la segunda sesión está pendiente.
+se registra en §5.5; el de la segunda sesión es
+`[PENDIENTE: gasto del tablero de facturación]`.
 
 ### 5.1 Qué hay en `deploy/nube/`
 
@@ -538,6 +539,12 @@ tablero y no distingue si se aplicó algún crédito.
 
 La segunda sesión (§5.6) sumó otro uso del clúster que **todavía no aparece** en
 el tablero: su gasto se agrega aquí cuando se actualice, sin estimarlo.
+
+| Sesión | Gasto del tablero |
+|---|---:|
+| Primera (1 y 3 réplicas, §5.5) | USD 0.25 |
+| Segunda (hilos por réplica, §5.6) | `[PENDIENTE: gasto del tablero de facturación]` |
+| Acumulado del proyecto | `[PENDIENTE: total del tablero]` |
 
 **Apagado.** La orden fue `bash deploy/nube/cluster.sh eliminar`, que ejecutó
 (registro completo en `mediciones/evidencias/eliminacion-cluster.txt`, inicio
@@ -797,7 +804,7 @@ URL de la corrida, identificador, SHA y la salida del `rollout`.
 | Digests publicados en esa corrida | `trabajador:1abe2f3…` `sha256:76b53dea889ec963d432034ba6f665b76e93c1f9109559640dcd8af9e2fedc20`; `despachador:1abe2f3…` `sha256:5608bf7a1b315d4c3ba255ee032cd0d76b328aa11bcea04dbf8e8e2e10c1bad8` |
 | Corrida con el clúster encendido (despliegue y `rollout status`) | Corrida `47551688422` (manual sobre `main`, `exigir_cluster=true`), commit `1abe2f3`. Conexión por el endpoint DNS (`allowExternalTraffic: true`) con redes autorizadas activas, desde un ejecutor con IP distinta a la autorizada. `deployment "trabajador" successfully rolled out`, `réplicas: 3/3 listas`, un pod por nodo, imagen verificada igual a `trabajador:1abe2f3…`, Job `despachador` aceptado en seco. El PVC queda `Pending` hasta que corra el Job (`WaitForFirstConsumer`). |
 | SHA de las imágenes desplegadas | `1abe2f3fd302001ef4f4956cfa34d8f540048c9b` (`trabajador`, 3 réplicas) |
-| Gasto de la sesión, del tablero de facturación | _Pendiente_ |
+| Gasto de la sesión, del tablero de facturación | `[PENDIENTE: gasto del tablero de facturación]` |
 
 ### 6.7 Lo que se verificó y lo que queda sin verificar
 
