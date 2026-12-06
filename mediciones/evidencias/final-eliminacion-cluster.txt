@@ -1,0 +1,24 @@
++ kubectl delete namespace filtros --ignore-not-found --wait=true --timeout=300s
+namespace "filtros" deleted
++ gcloud container clusters delete filtros --project filter-cloud --zone us-central1-a --quiet
+Deleting cluster filtros...
+...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................done.
+Deleted [https://container.googleapis.com/v1/projects/filter-cloud/zones/us-central1-a/clusters/filtros].
++ gcloud compute routers nats delete filtros-nat --router filtros-router --region us-central1 --project filter-cloud --quiet
+Updated [https://www.googleapis.com/compute/v1/projects/filter-cloud/regions/us-central1/routers/filtros-router].
++ gcloud compute routers delete filtros-router --region us-central1 --project filter-cloud --quiet
+Deleted [https://www.googleapis.com/compute/v1/projects/filter-cloud/regions/us-central1/routers/filtros-router].
++ set +x
+== verificación (todo debe aparecer vacío) ==
+--- proyecto: filter-cloud
+--- clústeres GKE:
+--- VMs (nodos):
+Listed 0 items.
+--- discos persistentes:
+Listed 0 items.
+--- reglas de balanceo:
+Listed 0 items.
+--- IPs reservadas:
+Listed 0 items.
+--- routers/NAT:
+Listed 0 items.

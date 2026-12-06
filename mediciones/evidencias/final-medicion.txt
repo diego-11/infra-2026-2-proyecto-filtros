@@ -1,0 +1,127 @@
+# aplicar.sh (commit dd852dc)
+namespace/filtros created
+configmap/filtros-config created
+service/trabajador created
+persistentvolumeclaim/lote created
+deployment.apps/trabajador created
+Waiting for deployment "trabajador" rollout to finish: 0 of 3 updated replicas are available...
+Waiting for deployment "trabajador" rollout to finish: 1 of 3 updated replicas are available...
+Waiting for deployment "trabajador" rollout to finish: 2 of 3 updated replicas are available...
+deployment "trabajador" successfully rolled out
+NAME                              READY   STATUS    RESTARTS   AGE   IP           NODE                                     NOMINATED NODE   READINESS GATES
+pod/trabajador-85db847848-5x6nj   1/1     Running   0          10s   10.48.2.14   gke-filtros-default-pool-f99b7357-6d53   <none>           <none>
+pod/trabajador-85db847848-6p77g   1/1     Running   0          10s   10.48.1.5    gke-filtros-default-pool-f99b7357-kt6v   <none>           <none>
+pod/trabajador-85db847848-gw4qs   1/1     Running   0          10s   10.48.0.4    gke-filtros-default-pool-f99b7357-9krr   <none>           <none>
+
+NAME                 TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+service/trabajador   ClusterIP   34.118.233.230   <none>        8000/TCP   12s   app=trabajador
+
+NAME                         STATUS    VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/lote   Pending                                      standard-rwo   <unset>                 12s   Filesystem
+
+# medir.sh 3 5
+configmap/filtros-config patched (no change)
+deployment.apps/trabajador patched
+Waiting for deployment "trabajador" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 2 of 3 updated replicas are available...
+Waiting for deployment "trabajador" rollout to finish: 2 of 3 updated replicas are available...
+deployment "trabajador" successfully rolled out
+== 3 réplica(s) de 2 hilo(s) listas (entorno=gke) ==
+NAME                         READY   STATUS    RESTARTS   AGE   IP           NODE                                     NOMINATED NODE   READINESS GATES
+trabajador-bf9755989-8vlsd   1/1     Running   0          13s   10.48.2.15   gke-filtros-default-pool-f99b7357-6d53   <none>           <none>
+trabajador-bf9755989-bc5rh   1/1     Running   0          25s   10.48.1.6    gke-filtros-default-pool-f99b7357-kt6v   <none>           <none>
+trabajador-bf9755989-m9df6   1/1     Running   0          40s   10.48.0.5    gke-filtros-default-pool-f99b7357-9krr   <none>           <none>
+== réplicas=3 · corrida 1/5 ==
+job.batch/despachador created
+segundos             : 1.138
+throughput           : 56.24 imágenes/s
+tiempo del motor     : media 46.0 ms (X-Tiempo-Ms)
+20:36:01 INFO FILA_CSV gke,3,8,64,1.138
+== réplicas=3 · corrida 2/5 ==
+job.batch "despachador" deleted from filtros namespace
+job.batch/despachador created
+segundos             : 1.553
+throughput           : 41.22 imágenes/s
+tiempo del motor     : media 45.9 ms (X-Tiempo-Ms)
+20:36:16 INFO FILA_CSV gke,3,8,64,1.553
+== réplicas=3 · corrida 3/5 ==
+job.batch "despachador" deleted from filtros namespace
+job.batch/despachador created
+segundos             : 1.415
+throughput           : 45.24 imágenes/s
+tiempo del motor     : media 45.5 ms (X-Tiempo-Ms)
+20:36:37 INFO FILA_CSV gke,3,8,64,1.415
+== réplicas=3 · corrida 4/5 ==
+job.batch "despachador" deleted from filtros namespace
+job.batch/despachador created
+segundos             : 1.495
+throughput           : 42.80 imágenes/s
+tiempo del motor     : media 46.5 ms (X-Tiempo-Ms)
+20:36:58 INFO FILA_CSV gke,3,8,64,1.495
+== réplicas=3 · corrida 5/5 ==
+job.batch "despachador" deleted from filtros namespace
+job.batch/despachador created
+segundos             : 1.351
+throughput           : 47.36 imágenes/s
+tiempo del motor     : media 45.5 ms (X-Tiempo-Ms)
+20:37:19 INFO FILA_CSV gke,3,8,64,1.351
+== listo: 5 fila(s) con 3 réplica(s) anexadas a ../../mediciones/servicio.csv ==
+
+# medir.sh 2 5
+configmap/filtros-config patched (no change)
+deployment.apps/trabajador patched
+Waiting for deployment "trabajador" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "trabajador" rollout to finish: 1 of 2 updated replicas are available...
+Waiting for deployment "trabajador" rollout to finish: 1 of 2 updated replicas are available...
+deployment "trabajador" successfully rolled out
+== 2 réplica(s) de 2 hilo(s) listas (entorno=gke) ==
+NAME                        READY   STATUS    RESTARTS   AGE   IP           NODE                                     NOMINATED NODE   READINESS GATES
+trabajador-57c5557f-95c7b   1/1     Running   0          18s   10.48.2.16   gke-filtros-default-pool-f99b7357-6d53   <none>           <none>
+trabajador-57c5557f-h79dq   1/1     Running   0          7s    10.48.1.7    gke-filtros-default-pool-f99b7357-kt6v   <none>           <none>
+== réplicas=2 · corrida 1/5 ==
+job.batch "despachador" deleted from filtros namespace
+job.batch/despachador created
+segundos             : 1.794
+throughput           : 35.67 imágenes/s
+tiempo del motor     : media 45.7 ms (X-Tiempo-Ms)
+20:45:39 INFO FILA_CSV gke,2,8,64,1.794
+== réplicas=2 · corrida 2/5 ==
+job.batch "despachador" deleted from filtros namespace
+job.batch/despachador created
+segundos             : 1.587
+throughput           : 40.32 imágenes/s
+tiempo del motor     : media 43.1 ms (X-Tiempo-Ms)
+20:45:59 INFO FILA_CSV gke,2,8,64,1.587
+== réplicas=2 · corrida 3/5 ==
+job.batch "despachador" deleted from filtros namespace
+job.batch/despachador created
+segundos             : 1.526
+throughput           : 41.94 imágenes/s
+tiempo del motor     : media 43.4 ms (X-Tiempo-Ms)
+20:46:19 INFO FILA_CSV gke,2,8,64,1.526
+== réplicas=2 · corrida 4/5 ==
+job.batch "despachador" deleted from filtros namespace
+job.batch/despachador created
+segundos             : 1.694
+throughput           : 37.79 imágenes/s
+tiempo del motor     : media 44.6 ms (X-Tiempo-Ms)
+20:46:30 INFO FILA_CSV gke,2,8,64,1.694
+== réplicas=2 · corrida 5/5 ==
+job.batch "despachador" deleted from filtros namespace
+job.batch/despachador created
+segundos             : 1.573
+throughput           : 40.69 imágenes/s
+tiempo del motor     : media 44.2 ms (X-Tiempo-Ms)
+20:46:53 INFO FILA_CSV gke,2,8,64,1.573
+== listo: 5 fila(s) con 2 réplica(s) anexadas a ../../mediciones/servicio.csv ==

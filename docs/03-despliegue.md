@@ -541,6 +541,47 @@ Lo que dicen las cifras, y lo que no:
 comparación con los hilos por réplica se hizo en una segunda sesión y está en
 §5.6.
 
+**Repetición con el commit final (sesión 3, 6 de diciembre de 2026).** Antes de
+entregar se volvió a crear el clúster y se desplegó el commit `dd852dc` de `main`
+(el que tiene el motor con la lectura por bloques) para comprobar que el servicio
+rinde igual que en la primera sesión, y se añadió un punto con 2 réplicas, que
+cabe en los mismos nodos (un pod por nodo). Es una repetición independiente, no
+sustituye las cifras de arriba. Datos: `mediciones/servicio-final.csv`; registros
+en `mediciones/evidencias/final-*.txt` y `gke-final-despachador-*.log`.
+
+| Réplicas | Corridas (s) | Mediana | Imágenes/s | Speedup | Eficiencia | Motor por imagen |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 (sesión 1) | 3.087 – 3.255 | 3.157 s | 20.27 | 1.00 | 1.00 | 48.6 ms |
+| 2 | 1.526 – 1.794 | 1.587 s | 40.33 | 1.99 | 0.99 | 43.1 – 45.7 ms |
+| 3 | 1.138 – 1.553 | 1.415 s | 45.23 | 2.23 | 0.74 | 45.5 – 46.5 ms |
+| 3 (sesión 1, para comparar) | 1.252 – 1.372 | 1.311 s | 48.82 | 2.41 | 0.80 | 47.5 ms |
+
+Con $t_1=3.157$ s de la primera sesión: $S(2)=3.157/1.587=1.99$ y
+$S(3)=3.157/1.415=2.23$.
+
+1. **De 1 a 2 réplicas el escalado es casi lineal** (1.99, eficiencia 0.99).
+2. **De 2 a 3 réplicas solo mejora 12 %** (1.587 s a 1.415 s), muy lejos del 50 %
+   que daría un escalado lineal. La causa **no se aisló**: son compatibles un
+   límite en el despachador (8 conexiones concurrentes), el reparto por conexión
+   de `kube-proxy` y la cola final del lote, pero no se midió ninguna de las tres.
+3. **La mediana con 3 réplicas fue 7 % menos rápida que en la primera sesión**
+   (1.415 s contra 1.311 s) y las corridas variaron más (1.138 a 1.553 s). Es una
+   diferencia entre sesiones, con otra instancia del clúster, y con 5 corridas por
+   punto no se puede atribuir al cambio del motor; el tiempo del motor por imagen
+   (45.5 a 46.5 ms) no empeoró.
+4. Los 64 resultados de cada corrida salieron correctos (64 de 64, 0 fallidas) y
+   el despliegue del flujo `ci-cd` con este commit terminó con 3/3 réplicas
+   listas (§6.6).
+5. No se midieron más de 3 réplicas: con 4 vCPU por nodo, una cuarta compartiría
+   nodo con otra y la comparación dejaría de ser limpia.
+
+El clúster existió unos 26 minutos (creación desde las 15:27 y eliminación
+terminada a las 15:53, hora local) y se verificó vacío
+(`mediciones/evidencias/final-eliminacion-cluster.txt`). Su gasto todavía no se
+refleja en el tablero: `[PENDIENTE: gasto del tablero tras la sesión 3]`. Como
+orden de magnitud, no como dato, unos 26 minutos de 3 nodos son del orden de
+0.2 USD.
+
 **Gasto del crédito.** Después de la primera sesión, según el tablero de facturación de GCP, el proyecto
 `filter-cloud` (número 284132076646) acumuló un costo por uso de **USD 0.25**,
 consultado el 5 de diciembre de 2026, el mismo día de la medición:
@@ -840,6 +881,7 @@ URL de la corrida, identificador, SHA y la salida del `rollout`.
 | Digests publicados en esa corrida | `trabajador:1abe2f3…` `sha256:76b53dea889ec963d432034ba6f665b76e93c1f9109559640dcd8af9e2fedc20`; `despachador:1abe2f3…` `sha256:5608bf7a1b315d4c3ba255ee032cd0d76b328aa11bcea04dbf8e8e2e10c1bad8` |
 | Corrida con el clúster encendido (despliegue y `rollout status`) | Corrida `47551688422` (manual sobre `main`, `exigir_cluster=true`), commit `1abe2f3`. Conexión por el endpoint DNS (`allowExternalTraffic: true`) con redes autorizadas activas, desde un ejecutor con IP distinta a la autorizada. `deployment "trabajador" successfully rolled out`, `réplicas: 3/3 listas`, un pod por nodo, imagen verificada igual a `trabajador:1abe2f3…`, Job `despachador` aceptado en seco. El PVC queda `Pending` hasta que corra el Job (`WaitForFirstConsumer`). |
 | SHA de las imágenes desplegadas | `1abe2f3fd302001ef4f4956cfa34d8f540048c9b` (`trabajador`, 3 réplicas) |
+| Corrida final con el clúster encendido (sesión 3, 2026-12-06) | Corrida `[PENDIENTE: número de la corrida]` (manual sobre `main`, `exigir_cluster=true`), commit `dd852dc2c0bd2b8c1e3cdd1df4ac1971f127f585`. `probar` con 47 comprobaciones correctas y `desplegar` con `deployment "trabajador" successfully rolled out` y `réplicas: 3/3 listas`; imagen `trabajador:dd852dc…` con el PVC `lote` en `Bound` y los pods en nodos distintos. Después, 5 corridas con 3 réplicas y 5 con 2 (§5.5) |
 | Gasto del proyecto, del tablero de facturación | USD 0.93 acumulados tras esta sesión (§5.5) |
 
 ### 6.7 Lo que se verificó y lo que queda sin verificar
