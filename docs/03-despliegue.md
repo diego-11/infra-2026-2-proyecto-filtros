@@ -349,6 +349,16 @@ se registra en §5.5; el de la segunda sesión es
 
 ### 5.1 Qué hay en `deploy/nube/`
 
+**Nada se configuró desde la consola web.** Todo lo que el despliegue necesita se crea y se elimina con
+scripts versionados: el clúster, la red, el Cloud NAT y el permiso de lectura del repositorio
+(`deploy/nube/cluster.sh`), el repositorio de Artifact Registry con etiquetas inmutables
+(`deploy/nube/publicar.sh`) y la identidad de GitHub en Google Cloud
+(`deploy/nube/identidad-ci.sh`); las cargas de trabajo son los manifiestos YAML de abajo. La evidencia
+son las salidas de esos scripts, con cada orden `gcloud` impresa
+(`mediciones/evidencias/cluster-crear-2.txt` y `eliminacion-cluster*.txt`). Lo único que queda fuera de los
+scripts es la facturación (el tablero de donde sale el gasto, §5.5, y el presupuesto con alertas del
+proyecto), que no configura el clúster.
+
 ```mermaid
 flowchart LR
     subgraph NS["namespace filtros (clúster zonal, 3 nodos e2-standard-4)"]
@@ -654,7 +664,7 @@ o más, es un resultado de esta máquina y no una regla general.
 
 **Estado.** El flujo `.github/workflows/ci-cd.yml` y el script `deploy/nube/identidad-ci.sh`
 están escritos. Lo que se comprobó **en local**: la compilación con
-`-Wall -Wextra -Werror`, las 46 comprobaciones de `make test`, las pruebas del
+`-Wall -Wextra -Werror`, las 47 comprobaciones de `make test`, las pruebas del
 trabajador y del despachador (el contrato HTTP contra el servidor y el motor
 reales), la sintaxis de los scripts, que el manifiesto no deje variables sin
 sustituir y que el YAML del flujo se lea. Después se ejecutó en GitHub, con el clúster apagado y
@@ -1003,7 +1013,8 @@ alcance del proyecto. No se oculta con `NOSONAR`: sigue visible en el informe.
 El código de Python y de C++ **no cambió**; solo los manifiestos. Aun así, se verificó:
 
 - Compilación del motor con `-Wall -Wextra -Werror`: 0 avisos. `make -C motor test`: 46
-  comprobaciones correctas y «todas las pruebas pasaron» (la comparación byte a byte de la
+  comprobaciones correctas en ese momento (47 desde que se añadió la prueba de la cabecera que
+  miente, [02-motor.md](./02-motor.md) §3.1) y «todas las pruebas pasaron» (la comparación byte a byte de la
   salida paralela contra la secuencial incluida). Pruebas de concurrencia y del despachador: `TODO OK`.
 - Los manifiestos corregidos se aplicaron en un clúster local `kind` (sin tocar Google Cloud):
   el trabajador quedó `Ready` con `/readyz` respondiendo `listo: motor ok hilos=2`; dentro

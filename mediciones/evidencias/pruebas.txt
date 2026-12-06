@@ -52,5 +52,7 @@ Cadenas que no se pueden aplicar:
   ok    gris,gris se rechaza antes de aplicar nada
   ok    otsu se rechaza antes de aplicar nada
   ok    ecualizar se rechaza antes de aplicar nada
+Cabecera que declara más píxeles de los que hay:
+  ok    una cabecera que declara 30000x30000 con 3 bytes se rechaza
 
 todas las pruebas pasaron

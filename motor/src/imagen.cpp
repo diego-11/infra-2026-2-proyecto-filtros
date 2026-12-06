@@ -1,5 +1,6 @@
 #include "imagen.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <limits>
 #include <stdexcept>
@@ -42,10 +43,26 @@ Imagen leer_flujo(std::istream& e) {
     // seguida los bytes de los píxeles en crudo.
     e.get();
     const std::size_t total = static_cast<std::size_t>(img.ancho) * img.alto * img.canales;
-    img.datos.resize(total);
-    e.read(reinterpret_cast<char*>(img.datos.data()), static_cast<std::streamsize>(total));
-    if (static_cast<std::size_t>(e.gcount()) != total) {
-        throw std::runtime_error("faltan bytes de píxeles");
+
+    // El tamaño sale de la cabecera, y la cabecera puede mentir: una imagen de
+    // 50 bytes que declare 999999x999999 píxeles no debe hacer que se reserve
+    // y se rellene la memoria de esa imagen antes de descubrir que no existe.
+    // Por eso los píxeles se leen por bloques y el vector solo crece con los
+    // bytes que de verdad llegan. `reserve` no toca las páginas (no cuenta en
+    // la memoria residente), así que una imagen legítima de hasta 256 MiB se
+    // lee sin reasignar el vector.
+    constexpr std::size_t BLOQUE = std::size_t{1} << 20;
+    constexpr std::size_t RESERVA_MAXIMA = std::size_t{256} << 20;
+    img.datos.reserve(std::min(total, RESERVA_MAXIMA));
+    std::size_t leidos = 0;
+    while (leidos < total) {
+        const std::size_t n = std::min(BLOQUE, total - leidos);
+        img.datos.resize(leidos + n);
+        e.read(reinterpret_cast<char*>(img.datos.data() + leidos), static_cast<std::streamsize>(n));
+        if (static_cast<std::size_t>(e.gcount()) != n) {
+            throw std::runtime_error("faltan bytes de píxeles");
+        }
+        leidos += n;
     }
     return img;
 }
