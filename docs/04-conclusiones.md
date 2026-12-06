@@ -12,8 +12,7 @@ Lo construido:
   GitHub Actions que lo automatiza;
 - SonarQube, con dos hallazgos corregidos.
 
-Lo único que falta es un dato externo: `[PENDIENTE: gasto de la segunda sesión de GKE,
-del tablero de facturación de GCP]` (ver la sección 8).
+Los datos de gasto ya están completos (sección 8).
 
 ## 1. Los filtros y su corrección
 
@@ -289,9 +288,11 @@ confirmaría.
 
 - **Gasto en GKE.** La primera sesión costó USD 0.25 según el tablero de
   facturación (Compute Engine 0.16, Kubernetes Engine 0.05, Networking 0.03),
-  consultado el mismo día. **El gasto de la segunda sesión todavía no aparece** en
-  el tablero: `[PENDIENTE: gasto de la segunda sesión, del tablero de facturación]`. El tablero actualiza con horas de retraso, así que
-  las cifras podrían ajustarse. El clúster se eliminó tras cada sesión (evidencia
+  consultado el mismo día. Tras la segunda sesión el tablero
+  muestra USD 0.93 acumulados (Compute Engine 0.65, Kubernetes Engine 0.20, Networking 0.08)
+  y un crédito disponible de USD 49.33 de 50 (0.67 consumidos; la diferencia no se verificó).
+  El tablero no separa por sesión y actualiza con horas de retraso, así que las cifras podrían
+  ajustarse. El clúster se eliminó tras cada sesión (evidencia
   en `mediciones/evidencias/eliminacion-cluster.txt` y `eliminacion-cluster-2.txt`).
 - **Las mediciones de GKE y las locales salen de entornos distintos** (nodos
   `e2-standard-4` contra un Ryzen 5 5500U), y el número de réplicas también
@@ -338,5 +339,5 @@ imágenes/s frente a 20.3 con una réplica (speedup 2.41), sin reescribir la
 aplicación: la separación entre cómputo, transporte y almacenamiento se
 trasladó tal cual. Con la misma cantidad de hilos, repartirlos en réplicas fue
 2.1 veces más rápido que concentrarlos en una (§3.2). La primera sesión de GKE
-costó USD 0.25 según el tablero de facturación; el gasto de la segunda es
-`[PENDIENTE: gasto del tablero de facturación]`.
+costó USD 0.25 según el tablero de facturación, y el proyecto lleva USD 0.93
+acumulados tras las dos sesiones (1.9 % de un cupo de 50 USD).
