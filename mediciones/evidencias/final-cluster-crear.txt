@@ -1,0 +1,58 @@
++ gcloud compute networks subnets update default --region us-central1 --project filter-cloud --enable-private-ip-google-access
+Updated [https://www.googleapis.com/compute/v1/projects/filter-cloud/regions/us-central1/subnetworks/default].
++ gcloud compute routers describe filtros-router --region us-central1 --project filter-cloud
++ gcloud compute routers create filtros-router --network default --region us-central1 --project filter-cloud
+Creating router [filtros-router]...
+.......done.
+NAME            REGION       NETWORK
+filtros-router  us-central1  default
++ gcloud compute routers nats describe filtros-nat --router filtros-router --region us-central1 --project filter-cloud
++ gcloud compute routers nats create filtros-nat --router filtros-router --region us-central1 --project filter-cloud --auto-allocate-nat-external-ips --nat-all-subnet-ip-ranges
+Creating NAT [filtros-nat] in router [filtros-router]...
+.......done.
++ gcloud container clusters create filtros --project filter-cloud --zone us-central1-a --network default --enable-private-nodes --enable-ip-alias --master-ipv4-cidr 172.16.0.32/28 --enable-master-authorized-networks --master-authorized-networks <IP-PUBLICA-DEL-OPERADOR>/32 --enable-dns-access --num-nodes 3 --machine-type e2-standard-4 --disk-type pd-balanced --disk-size 30 --logging=SYSTEM --monitoring=SYSTEM
+Creating cluster filtros in us-central1-a...
+.......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................done.
+Created [https://container.googleapis.com/v1/projects/filter-cloud/zones/us-central1-a/clusters/filtros].
+To inspect the contents of your cluster, go to: https://console.cloud.google.com/kubernetes/workload_/gcloud/us-central1-a/filtros?project=filter-cloud
+WARNING: Unable to load default kubeconfig: Expected key 'clusters' not found in '/home/elendoch/.kube/config'; saved backup to /home/elendoch/.kube/config.2026-12-06T20-34-18Z.66026.00.backup and recreating /home/elendoch/.kube/config
+kubeconfig entry generated for filtros.
+NAME     LOCATION       MASTER_VERSION      MASTER_IP     MACHINE_TYPE   NODE_VERSION        NUM_NODES  STATUS   STACK_TYPE
+filtros  us-central1-a  1.36.4-gke.2377003  34.67.39.158  e2-standard-4  1.36.4-gke.2377003  3          RUNNING  IPV4
++ gcloud container clusters get-credentials filtros --project filter-cloud --zone us-central1-a
+Fetching cluster endpoint and auth data.
+kubeconfig entry generated for filtros.
++ gcloud container clusters describe filtros --project filter-cloud --zone us-central1-a '--format=yaml(controlPlaneEndpointsConfig.dnsEndpointConfig)'
+controlPlaneEndpointsConfig:
+  dnsEndpointConfig:
+    allowExternalTraffic: true
+    enableK8sCertsViaDns: false
+    enableK8sTokensViaDns: false
+    endpoint: gke-e6f514177534444381e8b35020b9cb9ed7f3-284132076646.us-central1-a.gke.goog
+++ gcloud projects describe filter-cloud '--format=value(projectNumber)'
++ NUMERO=284132076646
++ gcloud artifacts repositories add-iam-policy-binding filtros --location us-central1 --project filter-cloud --member=serviceAccount:284132076646-compute@developer.gserviceaccount.com --role=roles/artifactregistry.reader
+Updated IAM policy for repository [filtros].
+bindings:
+- members:
+  - serviceAccount:284132076646-compute@developer.gserviceaccount.com
+  role: roles/artifactregistry.reader
+- members:
+  - serviceAccount:github-despliegue@filter-cloud.iam.gserviceaccount.com
+  role: roles/artifactregistry.writer
+etag: BwZh_Qj-HME=
+version: 1
++ set +x
+NAME                                     STATUS   ROLES    AGE   VERSION               INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                             KERNEL-VERSION      CONTAINER-RUNTIME
+gke-filtros-default-pool-f99b7357-6d53   Ready    <none>   39s   v1.36.4-gke.2377003   10.128.0.14   <none>        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7
+gke-filtros-default-pool-f99b7357-9krr   Ready    <none>   39s   v1.36.4-gke.2377003   10.128.0.12   <none>        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7
+gke-filtros-default-pool-f99b7357-kt6v   Ready    <none>   38s   v1.36.4-gke.2377003   10.128.0.13   <none>        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7
+Allocated resources:
+  cpu                543m (13%)       9063m (231%)
+  memory             1252133760 (8%)  7899855360 (56%)
+Allocated resources:
+  cpu                316m (8%)       6 (153%)
+  memory             764760320 (5%)  4562920960 (32%)
+Allocated resources:
+  cpu                426m (10%)      7 (178%)
+  memory             885346560 (6%)  4830307840 (34%)
