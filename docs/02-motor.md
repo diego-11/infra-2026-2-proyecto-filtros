@@ -90,6 +90,13 @@ con $\omega_0(t)=\sum_{v\le t}h(v)/N$, $\omega_1=1-\omega_0$ y $\mu_0,\mu_1$
 las medias de cada clase. La salida es binaria: 0 si $I(x,y)\le t^*$ y 255 en
 otro caso. Está en `histograma_*`, `umbral_otsu`, `ecualizar_*` y `otsu_*`.
 
+El enunciado no define dos casos límite y se resolvieron así, de forma determinista:
+en una imagen **constante** ($N=c_{\min}$, denominador cero) la ecualización deja todos
+los píxeles en 0, y en Otsu se salta cualquier umbral que deje una clase vacía; si
+todos los umbrales la dejan vacía (imagen constante) el umbral es $t^*=0$. Con
+varianzas iguales se queda el primer umbral (comparación estricta). Los dos casos
+están en el verificador exacto de §3 (imágenes negra y constante).
+
 ### 1.5 La cadena del lote
 
 `gris → gaussiano separable → Sobel → umbral de Otsu`, siempre en ese orden.
@@ -139,6 +146,8 @@ La prueba de corrección es el comparador byte a byte del repositorio
   y el último con 1 y 8 hilos;
 - que la cadena completa `gris,gaussiano,sobel,otsu` sea idéntica con 1, 2, 4
   y 8 hilos.
+- que una cabecera que declara más píxeles de los que hay se rechace sin
+  reservar la memoria declarada (§3.1).
 
 La salida completa de la corrida está en
 `mediciones/evidencias/pruebas.txt`, y la compilación con `-Wall -Wextra`
@@ -146,6 +155,43 @@ La salida completa de la corrida está en
 
 Las salidas esperadas de `tests/datos/` se calcularon con una implementación
 aparte en Python de las mismas definiciones, no con el código C++.
+
+Como comprobación final, antes de la entrega se contrastó el motor con un
+verificador independiente escrito en Python con aritmética entera y racional
+exacta (redondeo con empates hacia arriba, `math.isqrt` para la raíz de Sobel,
+fracciones exactas para la varianza de Otsu). Se compararon los seis filtros y la
+cadena sobre imágenes de $1\times1$, $2\times5$, $64\times3$, $5\times64$,
+$37\times29$ aleatoria, negra, constante, bimodal y la de prueba: **63 casos y 0
+discrepancias**, con la versión secuencial, la paralela con 1 hilo y la paralela
+con 8. Ese verificador **no se versiona**, a propósito: el enunciado no cuenta como
+implementado ningún filtro en Python, y aquí solo es un oráculo de prueba.
+También se ejecutó `make test` con AddressSanitizer y UndefinedBehaviorSanitizer (`LIMITE_VIRTUAL_KB=unlimited make test CXXFLAGS="-std=c++17 -O1 -g -fsanitize=address,undefined -fopenmp -Wall -Wextra"`):
+sin errores.
+
+### 3.1 La cabecera de una imagen puede mentir
+
+Esa revisión final encontró un defecto de robustez en la lectura. `leer_flujo`
+reservaba y rellenaba `ancho × alto × canales` bytes según lo que *declara* la
+cabecera, antes de comprobar que el cuerpo existiera. Con una imagen de 3 bytes de
+píxeles:
+
+| Cabecera declarada | Antes | Después |
+|---|---|---|
+| $999999\times999999$ | el sistema terminó el proceso (código 137) | `faltan bytes de píxeles`, 5 MB, 0.00 s |
+| $20000\times20000$ | 1.2 GiB de memoria residente antes de rechazar la imagen | `faltan bytes de píxeles`, 5 MB, 0.00 s |
+
+En el servicio importaba: el límite de 64 MiB del trabajador (`413`) mira el cuerpo
+de la petición, no la cabecera de la imagen, así que una petición de unas decenas de
+bytes podía agotar la memoria del contenedor (256 MiB). La corrección lee los
+píxeles por bloques de 1 MiB, de modo que el vector crece solo con los bytes que
+llegan. Antes de leer se reserva la capacidad con `reserve`, que no toca las páginas
+y por tanto no cuenta como memoria residente; así una imagen legítima de hasta
+256 MiB no se reasigna. En una imagen válida de $4096\times4096$ la memoria y la
+salida no cambian (69.6 MB y salida idéntica byte a byte). La prueba de regresión
+de `make test` declara $30000\times30000$ con 3 bytes bajo un límite de memoria
+virtual: con el código anterior da `std::bad_alloc`, y con el nuevo `faltan bytes`.
+El tiempo no cambia porque la lectura queda fuera del cronómetro del arnés
+(§4), así que las tablas de $T(p)$ siguen siendo válidas.
 
 ## 4. Metodología y máquina
 

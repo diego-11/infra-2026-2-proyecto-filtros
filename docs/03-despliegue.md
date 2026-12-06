@@ -12,7 +12,7 @@ sin medir lo dice.
 | `deploy/local/docker-compose.yml` y medición con 1 y 4 trabajadores | Hecho y medido (§4) |
 | Flujo de GitHub Actions (`.github/workflows/ci-cd.yml`) | Ejecutado en GitHub: pruebas, publicación de imágenes y rama «clúster apagado» verificadas (§6.6). Verificada también la corrida con el clúster encendido: acceso por DNS, permisos y `rollout status` (§6.6) |
 | SonarQube (`sonar-project.properties`, `calidad/`, `.github/workflows/calidad.yml`) | Análisis local ejecutado antes y después de corregir 2 hallazgos de Kubernetes (§7); C++ no lo analiza la edición Community; el flujo de GitHub (contenedor dentro del ejecutor) ejecutado en GitHub, corrida `47557697725` (§7.6) |
-| Manifiestos y scripts de `deploy/nube/` | Desplegados y medidos en GKE con 1 y 3 réplicas y con 1, 2 y 3 hilos por réplica (§5.5 y §5.6); clúster eliminado tras cada sesión. Gasto: USD 0.25 la primera sesión; la segunda, `[PENDIENTE: gasto del tablero de facturación]` (§5.5) |
+| Manifiestos y scripts de `deploy/nube/` | Desplegados y medidos en GKE con 1 y 3 réplicas y con 1, 2 y 3 hilos por réplica (§5.5 y §5.6); clúster eliminado tras cada sesión. Gasto: USD 0.25 tras la primera sesión y USD 0.93 acumulados tras la segunda, del tablero (§5.5) |
 
 ## 1. Imágenes
 
@@ -294,6 +294,23 @@ medio del motor por imagen) dio estos valores:
 | 1 | 43.0 ms | 2.75 s | 2.79 s |
 | 4 | 57.2 ms | 0.91 s | 1.14 s |
 
+Los 43.0 y 57.2 ms de esta tabla salen de una corrida adicional cuyo registro no se guardó. Para
+dejar evidencia en el repositorio se repitió después, en la misma máquina, con las mismas órdenes
+de §4.1 y alternando 1 y 4 trabajadores, tres corridas por configuración (registros del despachador
+en `mediciones/evidencias/local-despachador-{1,4}t-corrida{1,2,3}.log`):
+
+| Trabajadores | Motor por imagen (3 corridas) | Mediana | Lote (3 corridas) | Mediana |
+|---:|---|---:|---|---:|
+| 1 | 39.3, 40.8, 43.1 ms | 40.8 ms | 2.568, 2.643, 2.798 s | 2.643 s |
+| 4 | 50.4, 56.5, 56.7 ms | 56.5 ms | 0.976, 1.226, 1.265 s | 1.226 s |
+
+Reproduce lo que importa: el motor se hace cerca de un 38 % más lento con 4 trabajadores (de
+40.8 a 56.5 ms; el 33 % de arriba sale de 43.0 a 57.2) y el lote con 1 trabajador coincide con $64\,t_m$ ($64\times40.8=2.61$ s frente a
+2.643 s). La mediana del lote con 4 trabajadores (1.226 s) queda por encima del rango de las cinco
+corridas de §4.4 (1.047–1.177 s): la variación entre corridas y sesiones es de un 5 a un 10 %. Estas
+tres repeticiones **no se añadieron** a `mediciones/servicio.csv`, para no mezclar sesiones; las
+cifras del informe siguen siendo las de §4.4.
+
 Dos efectos explican por qué se llega a $S=2.37$ y no a 4:
 
 1. **Cada motor se vuelve un 33 % más lento** (43.0 ms → 57.2 ms) cuando corren
@@ -327,10 +344,19 @@ con 1 y 3 réplicas (§5.5); en la segunda, con distintos hilos por réplica
 (§5.6). El clúster se eliminó al terminar cada una y la verificación de que no
 queda nada está en `mediciones/evidencias/eliminacion-cluster.txt` y
 `eliminacion-cluster-2.txt`. El gasto, tomado del tablero de facturación de GCP,
-se registra en §5.5; el de la segunda sesión es
-`[PENDIENTE: gasto del tablero de facturación]`.
+se registra en §5.5: USD 0.25 tras la primera sesión y USD 0.93 acumulados tras la segunda.
 
 ### 5.1 Qué hay en `deploy/nube/`
+
+**Nada se configuró desde la consola web.** Todo lo que el despliegue necesita se crea y se elimina con
+scripts versionados: el clúster, la red, el Cloud NAT y el permiso de lectura del repositorio
+(`deploy/nube/cluster.sh`), el repositorio de Artifact Registry con etiquetas inmutables
+(`deploy/nube/publicar.sh`) y la identidad de GitHub en Google Cloud
+(`deploy/nube/identidad-ci.sh`); las cargas de trabajo son los manifiestos YAML de abajo. La evidencia
+son las salidas de esos scripts, con cada orden `gcloud` impresa
+(`mediciones/evidencias/cluster-crear-2.txt` y `eliminacion-cluster*.txt`). Lo único que queda fuera de los
+scripts es la facturación (el tablero de donde sale el gasto, §5.5, y el presupuesto con alertas del
+proyecto), que no configura el clúster.
 
 ```mermaid
 flowchart LR
@@ -376,6 +402,7 @@ vCPU es un hilo de hardware (dos vCPU son un núcleo físico con SMT).
 | Trabajador, memoria | 256 MiB | 256 MiB | Pico medido: **84 MiB** con el lote completo y 8 clientes simultáneos. |
 | Despachador, CPU | 1 | 1 | Es un solo proceso de Python. |
 | Despachador, memoria | 256 MiB | 1 GiB | Ver el recuadro de abajo. |
+| Trabajador y despachador, disco efímero | 64 MiB | 256 MiB | Ninguno escribe en el disco del contenedor (raíz de solo lectura; el lote va al PVC), solo caen los registros. El límite evita que un bucle de errores llene el disco del nodo (SonarQube `kubernetes:S6897` y `S6870`, §7.4). |
 
 > **Un error que la prueba local evitó.** El despachador se puso primero con
 > 256 MiB de límite y el Job murió con `OOMKilled`. Su memoria anónima es de unos
@@ -537,14 +564,23 @@ presupuesto de USD 50 por estudiante (el equipo dispone de entre 150 y 200), el
 gasto fue de apenas **0.5 %** de un solo cupo ($0.25/50$). La cifra es del
 tablero y no distingue si se aplicó algún crédito.
 
-La segunda sesión (§5.6) sumó otro uso del clúster que **todavía no aparece** en
-el tablero: su gasto se agrega aquí cuando se actualice, sin estimarlo.
+Tras la segunda sesión (§5.6) se volvió a consultar el tablero el 6 de diciembre de 2026:
 
-| Sesión | Gasto del tablero |
-|---|---:|
-| Primera (1 y 3 réplicas, §5.5) | USD 0.25 |
-| Segunda (hilos por réplica, §5.6) | `[PENDIENTE: gasto del tablero de facturación]` |
-| Acumulado del proyecto | `[PENDIENTE: total del tablero]` |
+| Servicio | Tras la 1.ª sesión | Acumulado tras la 2.ª | Diferencia |
+|---|---:|---:|---:|
+| Compute Engine | 0.16 | 0.65 | +0.49 |
+| Kubernetes Engine | 0.05 | 0.20 | +0.15 |
+| Networking | 0.03 | 0.08 | +0.05 |
+| **Total por servicio** | **0.25** | **0.93** | **+0.68** |
+
+El tablero no separa por sesión, y su retraso hace que la diferencia de 0.68 incluya la segunda
+sesión y cualquier cargo de la primera que aún no se hubiera reflejado: no se reparte entre las dos.
+El crédito disponible mostrado es **USD 49.33 de 50**, es decir 0.67 consumidos, y no 0.93. La
+diferencia no se verificó; es compatible con descuentos o usos gratuitos que el crédito netea, pero
+no se comprobó. Con cualquiera de las dos cifras, el gasto del proyecto es del orden del 1.3 al 1.9 %
+de un solo cupo de 50 USD. Es coherente con unas 2 horas de clúster de 3 nodos
+`e2-standard-4` (del orden de 0.4 USD por hora, precio aproximado y no consultado) y con haber
+eliminado el clúster tras cada sesión; un clúster olvidado costaría unos 10 USD por día.
 
 **Apagado.** La orden fue `bash deploy/nube/cluster.sh eliminar`, que ejecutó
 (registro completo en `mediciones/evidencias/eliminacion-cluster.txt`, inicio
@@ -636,7 +672,7 @@ o más, es un resultado de esta máquina y no una regla general.
 
 **Estado.** El flujo `.github/workflows/ci-cd.yml` y el script `deploy/nube/identidad-ci.sh`
 están escritos. Lo que se comprobó **en local**: la compilación con
-`-Wall -Wextra -Werror`, las 46 comprobaciones de `make test`, las pruebas del
+`-Wall -Wextra -Werror`, las 47 comprobaciones de `make test`, las pruebas del
 trabajador y del despachador (el contrato HTTP contra el servidor y el motor
 reales), la sintaxis de los scripts, que el manifiesto no deje variables sin
 sustituir y que el YAML del flujo se lea. Después se ejecutó en GitHub, con el clúster apagado y
@@ -804,7 +840,7 @@ URL de la corrida, identificador, SHA y la salida del `rollout`.
 | Digests publicados en esa corrida | `trabajador:1abe2f3…` `sha256:76b53dea889ec963d432034ba6f665b76e93c1f9109559640dcd8af9e2fedc20`; `despachador:1abe2f3…` `sha256:5608bf7a1b315d4c3ba255ee032cd0d76b328aa11bcea04dbf8e8e2e10c1bad8` |
 | Corrida con el clúster encendido (despliegue y `rollout status`) | Corrida `47551688422` (manual sobre `main`, `exigir_cluster=true`), commit `1abe2f3`. Conexión por el endpoint DNS (`allowExternalTraffic: true`) con redes autorizadas activas, desde un ejecutor con IP distinta a la autorizada. `deployment "trabajador" successfully rolled out`, `réplicas: 3/3 listas`, un pod por nodo, imagen verificada igual a `trabajador:1abe2f3…`, Job `despachador` aceptado en seco. El PVC queda `Pending` hasta que corra el Job (`WaitForFirstConsumer`). |
 | SHA de las imágenes desplegadas | `1abe2f3fd302001ef4f4956cfa34d8f540048c9b` (`trabajador`, 3 réplicas) |
-| Gasto de la sesión, del tablero de facturación | `[PENDIENTE: gasto del tablero de facturación]` |
+| Gasto del proyecto, del tablero de facturación | USD 0.93 acumulados tras esta sesión (§5.5) |
 
 ### 6.7 Lo que se verificó y lo que queda sin verificar
 
@@ -985,7 +1021,8 @@ alcance del proyecto. No se oculta con `NOSONAR`: sigue visible en el informe.
 El código de Python y de C++ **no cambió**; solo los manifiestos. Aun así, se verificó:
 
 - Compilación del motor con `-Wall -Wextra -Werror`: 0 avisos. `make -C motor test`: 46
-  comprobaciones correctas y «todas las pruebas pasaron» (la comparación byte a byte de la
+  comprobaciones correctas en ese momento (47 desde que se añadió la prueba de la cabecera que
+  miente, [02-motor.md](./02-motor.md) §3.1) y «todas las pruebas pasaron» (la comparación byte a byte de la
   salida paralela contra la secuencial incluida). Pruebas de concurrencia y del despachador: `TODO OK`.
 - Los manifiestos corregidos se aplicaron en un clúster local `kind` (sin tocar Google Cloud):
   el trabajador quedó `Ready` con `/readyz` respondiendo `listo: motor ok hilos=2`; dentro

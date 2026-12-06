@@ -12,8 +12,7 @@ Lo construido:
   GitHub Actions que lo automatiza;
 - SonarQube, con dos hallazgos corregidos.
 
-Lo único que falta es un dato externo: `[PENDIENTE: gasto de la segunda sesión de GKE,
-del tablero de facturación de GCP]` (ver la sección 8).
+Los datos de gasto ya están completos (sección 8).
 
 ## 1. Los filtros y su corrección
 
@@ -219,6 +218,7 @@ diseño.
 | Crear el clúster por primera vez | `cluster.sh` falló dos veces por restricciones del proyecto: no había red `default` y la política de la organización prohíbe IP pública en las VM | Nodos privados con Cloud NAT, Private Google Access y redes autorizadas; el script los crea y los elimina | [03-despliegue.md](./03-despliegue.md) §5.4 |
 | Primera campaña local de 1 trabajador | Arrancó con el lote vacío y lo generó sola (2.766 s) | La corrida se descartó y la campaña se repitió desde una tabla vacía | [03-despliegue.md](./03-despliegue.md) §4.4 |
 | Tercer hilo por réplica | No mejora: 1 hilo y 3 hilos dan lo mismo (3.736 s y 3.723 s) | Quedó documentado sin causa probada; se fijó 2 hilos | [03-despliegue.md](./03-despliegue.md) §5.6 |
+| Leer la imagen reservando la memoria que declara la cabecera | Una cabecera de pocas decenas de bytes que declaraba 999999x999999 píxeles hacía que el sistema terminara el motor (código 137); con 20000x20000 llegó a ocupar 1.2 GiB antes de rechazar la imagen. El límite de 64 MiB del trabajador mira el cuerpo, no la cabecera | La lectura por bloques: la memoria crece solo con los bytes que llegan (5 MB y 0.00 s en ambos casos); prueba de regresión en `make test` | [02-motor.md](./02-motor.md) §3.1 |
 | Analizar el motor en C++ con SonarQube | La edición Community no analiza C++ (lo avisa el propio servidor) | Se declara; el motor se controla con `-Wall -Wextra -Werror` y las pruebas byte a byte | [03-despliegue.md](./03-despliegue.md) §7.1 |
 
 ## 6. Límites técnicos encontrados
@@ -276,10 +276,11 @@ confirmaría.
 7. **Más corridas y una sola sesión.** Más de 5 repeticiones, con todas las
    configuraciones en la misma sesión, para estrechar la dispersión de 5 a 8 %.
 8. **Calidad de código del motor.** Complementar SonarQube Community, que no
-   analiza C++, con un analizador estático gratuito para C++, y validar el tamaño
-   declarado en la cabecera PPM antes de reservar memoria (al leer el código se
-   vio que `imagen.cpp` reserva según la cabecera antes de comprobar el tamaño; no
-   se probó como vulnerabilidad).
+   analiza C++, con un analizador estático gratuito para C++ (el motor se probó
+   además con AddressSanitizer y UndefinedBehaviorSanitizer sin errores, pero esa
+   ejecución no está automatizada en el flujo). Una revisión final encontró y
+   corrigió un defecto de robustez de la lectura de imágenes
+   ([02-motor.md](./02-motor.md) §3.1).
 9. **TLS entre pods** (malla de servicio o equivalente), que cerraría el hallazgo
    abierto `python:S5332`.
 
@@ -287,9 +288,11 @@ confirmaría.
 
 - **Gasto en GKE.** La primera sesión costó USD 0.25 según el tablero de
   facturación (Compute Engine 0.16, Kubernetes Engine 0.05, Networking 0.03),
-  consultado el mismo día. **El gasto de la segunda sesión todavía no aparece** en
-  el tablero: `[PENDIENTE: gasto de la segunda sesión, del tablero de facturación]`. El tablero actualiza con horas de retraso, así que
-  las cifras podrían ajustarse. El clúster se eliminó tras cada sesión (evidencia
+  consultado el mismo día. Tras la segunda sesión el tablero
+  muestra USD 0.93 acumulados (Compute Engine 0.65, Kubernetes Engine 0.20, Networking 0.08)
+  y un crédito disponible de USD 49.33 de 50 (0.67 consumidos; la diferencia no se verificó).
+  El tablero no separa por sesión y actualiza con horas de retraso, así que las cifras podrían
+  ajustarse. El clúster se eliminó tras cada sesión (evidencia
   en `mediciones/evidencias/eliminacion-cluster.txt` y `eliminacion-cluster-2.txt`).
 - **Las mediciones de GKE y las locales salen de entornos distintos** (nodos
   `e2-standard-4` contra un Ryzen 5 5500U), y el número de réplicas también
@@ -336,5 +339,5 @@ imágenes/s frente a 20.3 con una réplica (speedup 2.41), sin reescribir la
 aplicación: la separación entre cómputo, transporte y almacenamiento se
 trasladó tal cual. Con la misma cantidad de hilos, repartirlos en réplicas fue
 2.1 veces más rápido que concentrarlos en una (§3.2). La primera sesión de GKE
-costó USD 0.25 según el tablero de facturación; el gasto de la segunda es
-`[PENDIENTE: gasto del tablero de facturación]`.
+costó USD 0.25 según el tablero de facturación, y el proyecto lleva USD 0.93
+acumulados tras las dos sesiones (1.9 % de un cupo de 50 USD).

@@ -124,6 +124,22 @@ for caso in "sobel:un canal" "gris,gris:tres canales" "otsu:un canal" "ecualizar
     fi
 done
 
+echo "Cabecera que declara más píxeles de los que hay:"
+# La cabecera puede mentir. Una imagen de pocos bytes que declare 30000x30000
+# píxeles (2.7 GB) tiene que rechazarse sin reservar esa memoria. El límite de
+# memoria virtual hace que, si la lectura volviera a reservar según la
+# cabecera, la prueba falle en vez de agotar la memoria de la máquina. Con
+# AddressSanitizer el límite no sirve (el sanitizer reserva mucha memoria
+# virtual): allí se corre con LIMITE_VIRTUAL_KB=unlimited.
+printf 'P6\n30000 30000\n255\nabc' > "$trabajo/mentira.ppm"
+queja=$( (ulimit -v "${LIMITE_VIRTUAL_KB:-1000000}"; ./motor gris "$trabajo/mentira.ppm" "$trabajo/x" 2>&1) || true)
+if printf '%s' "$queja" | grep -q "faltan bytes"; then
+    echo "  ok    una cabecera que declara 30000x30000 con 3 bytes se rechaza"
+else
+    echo "  FALLA la cabecera mentirosa debería rechazarse con 'faltan bytes': $queja"
+    fallos=$((fallos + 1))
+fi
+
 echo
 if [ "$fallos" -eq 0 ]; then
     echo "todas las pruebas pasaron"

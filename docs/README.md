@@ -24,9 +24,9 @@ El identificador del equipo, el repositorio y los correos están en el
 | 2. Paralelización con OpenMP | [02-motor.md](./02-motor.md) §2, §7 y §9 | Hecho |
 | 3. Instrumentación y análisis | [02-motor.md](./02-motor.md) §4, §5, §6, §8 y §9 | Hecho |
 | 4. Separación de componentes y despliegue local | [01-arquitectura.md](./01-arquitectura.md) y [03-despliegue.md](./03-despliegue.md) §1–§4 | Hecho: Compose con una orden y 24.08 / 57.04 imágenes/s con 1 / 4 trabajadores |
-| 5. Despliegue en la nube con Kubernetes | [03-despliegue.md](./03-despliegue.md) §5 | Hecho: manifiestos con `requests`, `limits` y sondas desplegados en GKE; 20.27 / 48.82 imágenes/s con 1 / 3 réplicas; clúster eliminado y verificado; comparación de 1 a 3 hilos por réplica (§5.6). Falta solo el gasto de la segunda sesión: `[PENDIENTE: gasto del tablero de facturación]` |
+| 5. Despliegue en la nube con Kubernetes | [03-despliegue.md](./03-despliegue.md) §5 | Hecho: manifiestos con `requests`, `limits` y sondas desplegados en GKE; 20.27 / 48.82 imágenes/s con 1 / 3 réplicas; clúster eliminado y verificado; comparación de 1 a 3 hilos por réplica (§5.6). Gasto del tablero: USD 0.25 tras la primera sesión y USD 0.93 acumulados tras la segunda |
 | 6. Automatización y calidad de código | [03-despliegue.md](./03-despliegue.md) §6 y §7 | GitHub Actions verificado con el clúster apagado y encendido (§6.6). SonarQube: análisis con evidencia, flujo ejecutado en GitHub (§7.6) y 2 hallazgos corregidos con antes y después (§7.4); C++ no lo analiza la edición Community |
-| 7. Informe y conclusiones | [04-conclusiones.md](./04-conclusiones.md) | Hecho; queda el dato `[PENDIENTE]` del gasto y los correos del equipo en el [`README.md`](../README.md) |
+| 7. Informe y conclusiones | [04-conclusiones.md](./04-conclusiones.md) | Hecho; quedan solo los correos del equipo, marcados `[PENDIENTE]` en el [`README.md`](../README.md) |
 
 ## Dónde está cada elemento exigido
 
@@ -51,5 +51,6 @@ El identificador del equipo, el repositorio y los correos están en el
 | SonarQube versionado y dos hallazgos corregidos | [03](./03-despliegue.md) §7 |
 | *Throughput* de los cuatro escenarios | [03](./03-despliegue.md) §4.4 y §5.5 |
 | Hilos o réplicas | [03](./03-despliegue.md) §5.6 y [04](./04-conclusiones.md) §3.2 |
+| Tecnologías usadas y decisiones que se apartan del enunciado, justificadas | [01](./01-arquitectura.md) §8 |
 | Gasto de GCP y evidencia de que el clúster se eliminó | [03](./03-despliegue.md) §5.5 y `mediciones/evidencias/eliminacion-cluster*.txt` |
 | Lectura crítica, lo que no funcionó, límites y mejoras | [04](./04-conclusiones.md) §4 a §7 |
