@@ -12,7 +12,7 @@ sin medir lo dice.
 | `deploy/local/docker-compose.yml` y medición con 1 y 4 trabajadores | Hecho y medido (§4) |
 | Flujo de GitHub Actions (`.github/workflows/ci-cd.yml`) | Ejecutado en GitHub: pruebas, publicación de imágenes y rama «clúster apagado» verificadas (§6.6). Verificada también la corrida con el clúster encendido: acceso por DNS, permisos y `rollout status` (§6.6) |
 | SonarQube (`sonar-project.properties`, `calidad/`, `.github/workflows/calidad.yml`) | Análisis local ejecutado antes y después de corregir 2 hallazgos de Kubernetes (§7); C++ no lo analiza la edición Community; el flujo de GitHub (contenedor dentro del ejecutor) ejecutado en GitHub, corrida `47557697725` (§7.6) |
-| Manifiestos y scripts de `deploy/nube/` | Desplegados y medidos en GKE con 1 y 3 réplicas y con 1, 2 y 3 hilos por réplica (§5.5 y §5.6); clúster eliminado tras cada sesión. Gasto: USD 0.25 tras la primera sesión y USD 0.93 acumulados tras la segunda, del tablero (§5.5) |
+| Manifiestos y scripts de `deploy/nube/` | Desplegados y medidos en GKE con 1 y 3 réplicas y con 1, 2 y 3 hilos por réplica (§5.5 y §5.6); clúster eliminado tras cada sesión. Una tercera sesión repitió la medición con 2 y 3 réplicas (§5.5). Gasto acumulado del tablero: USD 1.11 tras las tres sesiones (§5.5) |
 
 ## 1. Imágenes
 
@@ -339,12 +339,13 @@ Las cifras de GKE están en §5.5.
 ## 5. Kubernetes (GKE)
 
 **Estado:** los manifiestos se validaron primero en un clúster local de `kind`
-y luego se desplegaron en GKE en **dos sesiones**. En la primera se midió el lote
+y luego se desplegaron en GKE en **tres sesiones**. En la primera se midió el lote
 con 1 y 3 réplicas (§5.5); en la segunda, con distintos hilos por réplica
-(§5.6). El clúster se eliminó al terminar cada una y la verificación de que no
-queda nada está en `mediciones/evidencias/eliminacion-cluster.txt` y
-`eliminacion-cluster-2.txt`. El gasto, tomado del tablero de facturación de GCP,
-se registra en §5.5: USD 0.25 tras la primera sesión y USD 0.93 acumulados tras la segunda.
+(§5.6); en la tercera se repitió la medición sobre el commit final, con 2 y 3
+réplicas (§5.5). El clúster se eliminó al terminar cada una y la verificación de
+que no queda nada está en `mediciones/evidencias/eliminacion-cluster.txt`,
+`eliminacion-cluster-2.txt` y `final-eliminacion-cluster.txt`. El gasto, tomado del tablero de facturación de GCP,
+se registra en §5.5: USD 0.25, 0.93 y 1.11 acumulados tras cada sesión.
 
 ### 5.1 Qué hay en `deploy/nube/`
 
@@ -577,10 +578,8 @@ $S(3)=3.157/1.415=2.23$.
 
 El clúster existió unos 26 minutos (creación desde las 15:27 y eliminación
 terminada a las 15:53, hora local) y se verificó vacío
-(`mediciones/evidencias/final-eliminacion-cluster.txt`). Su gasto todavía no se
-refleja en el tablero: `[PENDIENTE: gasto del tablero tras la sesión 3]`. Como
-orden de magnitud, no como dato, unos 26 minutos de 3 nodos son del orden de
-0.2 USD.
+(`mediciones/evidencias/final-eliminacion-cluster.txt`). Su gasto aparece en la
+tabla de abajo.
 
 **Gasto del crédito.** Después de la primera sesión, según el tablero de facturación de GCP, el proyecto
 `filter-cloud` (número 284132076646) acumuló un costo por uso de **USD 0.25**,
@@ -605,23 +604,26 @@ presupuesto de USD 50 por estudiante (el equipo dispone de entre 150 y 200), el
 gasto fue de apenas **0.5 %** de un solo cupo ($0.25/50$). La cifra es del
 tablero y no distingue si se aplicó algún crédito.
 
-Tras la segunda sesión (§5.6) se volvió a consultar el tablero el 6 de diciembre de 2026:
+El tablero se volvió a consultar tras la segunda sesión (§5.6), el 6 de diciembre de 2026, y
+tras la tercera, el 7 de diciembre de 2026 (acumulados en USD):
 
-| Servicio | Tras la 1.ª sesión | Acumulado tras la 2.ª | Diferencia |
+| Servicio | Tras la 1.ª sesión | Tras la 2.ª | Tras la 3.ª |
 |---|---:|---:|---:|
-| Compute Engine | 0.16 | 0.65 | +0.49 |
-| Kubernetes Engine | 0.05 | 0.20 | +0.15 |
-| Networking | 0.03 | 0.08 | +0.05 |
-| **Total por servicio** | **0.25** | **0.93** | **+0.68** |
+| Compute Engine | 0.16 | 0.65 | 0.78 |
+| Kubernetes Engine | 0.05 | 0.20 | 0.24 |
+| Networking | 0.03 | 0.08 | 0.09 |
+| Artifact Registry | — | — | 0.00 |
+| **Total por servicio** | **0.25** | **0.93** | **1.11** |
+| Crédito disponible (de 50) | — | 49.33 | 49.20 |
 
-El tablero no separa por sesión, y su retraso hace que la diferencia de 0.68 incluya la segunda
-sesión y cualquier cargo de la primera que aún no se hubiera reflejado: no se reparte entre las dos.
-El crédito disponible mostrado es **USD 49.33 de 50**, es decir 0.67 consumidos, y no 0.93. La
-diferencia no se verificó; es compatible con descuentos o usos gratuitos que el crédito netea, pero
-no se comprobó. Con cualquiera de las dos cifras, el gasto del proyecto es del orden del 1.3 al 1.9 %
-de un solo cupo de 50 USD. Es coherente con unas 2 horas de clúster de 3 nodos
-`e2-standard-4` (del orden de 0.4 USD por hora, precio aproximado y no consultado) y con haber
-eliminado el clúster tras cada sesión; un clúster olvidado costaría unos 10 USD por día.
+El tablero no separa por sesión y se actualiza con retraso, así que las diferencias entre columnas
+(+0.68 y +0.18) pueden incluir cargos de una sesión anterior que aún no se hubieran reflejado. El
+crédito consumido es **USD 0.80** (50 − 49.20) y la suma por servicio es 1.11. La diferencia no se
+verificó; es compatible con descuentos o usos gratuitos que el crédito netea, pero no se comprobó.
+Con cualquiera de las dos cifras, el gasto del proyecto es del orden del 1.6 al 2.2 % de un solo
+cupo de 50 USD. Es coherente con unas pocas horas de clúster de 3 nodos `e2-standard-4` y con haber
+eliminado el clúster tras cada sesión; como referencia aproximada, no consultada, un clúster
+olvidado costaría unos 10 USD por día.
 
 **Apagado.** La orden fue `bash deploy/nube/cluster.sh eliminar`, que ejecutó
 (registro completo en `mediciones/evidencias/eliminacion-cluster.txt`, inicio
@@ -882,7 +884,7 @@ URL de la corrida, identificador, SHA y la salida del `rollout`.
 | Corrida con el clúster encendido (despliegue y `rollout status`) | Corrida `47551688422` (manual sobre `main`, `exigir_cluster=true`), commit `1abe2f3`. Conexión por el endpoint DNS (`allowExternalTraffic: true`) con redes autorizadas activas, desde un ejecutor con IP distinta a la autorizada. `deployment "trabajador" successfully rolled out`, `réplicas: 3/3 listas`, un pod por nodo, imagen verificada igual a `trabajador:1abe2f3…`, Job `despachador` aceptado en seco. El PVC queda `Pending` hasta que corra el Job (`WaitForFirstConsumer`). |
 | SHA de las imágenes desplegadas | `1abe2f3fd302001ef4f4956cfa34d8f540048c9b` (`trabajador`, 3 réplicas) |
 | Corrida final con el clúster encendido (sesión 3, 2026-12-06) | Corrida `47701347083` (manual sobre `main`, `exigir_cluster=true`), commit `dd852dc2c0bd2b8c1e3cdd1df4ac1971f127f585`. `probar` con 47 comprobaciones correctas y `desplegar` con `deployment "trabajador" successfully rolled out` y `réplicas: 3/3 listas`; imagen `trabajador:dd852dc…` con el PVC `lote` en `Bound` y los pods en nodos distintos. Después, 5 corridas con 3 réplicas y 5 con 2 (§5.5) |
-| Gasto del proyecto, del tablero de facturación | USD 0.93 acumulados tras esta sesión (§5.5) |
+| Gasto del proyecto, del tablero de facturación | USD 0.93 acumulados tras la segunda sesión y USD 1.11 tras la corrida final (§5.5) |
 
 ### 6.7 Lo que se verificó y lo que queda sin verificar
 

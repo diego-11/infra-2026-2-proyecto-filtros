@@ -228,5 +228,5 @@ absolutas. En una segunda sesión se varió el número de hilos por réplica: co
 misma cantidad de hilos, 3 réplicas de 1 hilo (1.768 s) fueron 2.1 veces más
 rápidas que una réplica de 3 hilos (3.723 s); el detalle está en
 [`docs/03-despliegue.md`](docs/03-despliegue.md) §5.6. El gasto en el tablero de
-facturación fue de USD 0.25 tras la primera sesión y de USD 0.93 acumulados tras la
-segunda (crédito disponible: USD 49.33 de 50).
+facturación fue de USD 0.25 tras la primera sesión y de USD 1.11 acumulados tras tres
+sesiones (crédito disponible: USD 49.20 de 50).
