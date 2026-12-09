@@ -15,7 +15,7 @@ despachador que reparte el lote entre varios trabajadores.
 
 | Nombre completo | Código estudiantil | Correo institucional |
 |---|---|---|
-| Diego Andrés Bolaños | 2379918 | [PENDIENTE: correo institucional] |
+| Diego Andrés Bolaños | 2379918 | [diego.isiquita@correounivalle.edu.co] |
 | Nicolás Chaparro | 2380530 | [PENDIENTE: correo institucional] |
 | Josué Jacinto Zambrano | 2380741 | [PENDIENTE: correo institucional] |
 
