@@ -54,8 +54,8 @@ reparto. Por eso cada réplica tiene un presupuesto fijo de $h \cdot m$ hilos:
 | `ESPERA_COLA_S` | `30` | Segundos que una petición espera un cupo libre. Si no se libera, responde `503` con `Retry-After: 1` y el despachador la reintenta. |
 
 Con los valores por defecto, cada réplica ocupa 2 hilos. Cuatro réplicas en
-la máquina de medición (6 núcleos físicos y 12 hilos, ver
-[02-motor.md](./02-motor.md) §4) usan 8 hilos, sin sobresuscripción. Esta es
+la máquina de las mediciones del servicio (6 núcleos físicos y 12 hilos, ver
+§4.4) usan 8 hilos, sin sobresuscripción. Esta es
 la condición $R \cdot h \cdot m \le P$ del modelo de
 [01-arquitectura.md](./01-arquitectura.md) §5. Las tres variables se pueden
 cambiar con `-e` en `docker run`, en Compose o en un `ConfigMap`.
@@ -316,7 +316,8 @@ Dos efectos explican por qué se llega a $S=2.37$ y no a 4:
 1. **Cada motor se vuelve un 33 % más lento** (43.0 ms → 57.2 ms) cuando corren
    4 a la vez. Con 4 trabajadores hay 8 hilos de OpenMP activos en una máquina
    de 6 núcleos físicos: como 8 > 6, al menos dos núcleos ejecutan dos hilos
-   (SMT), y el despachador y Docker también necesitan CPU, y esos hilos se reparten el mismo L1/L2. Además, el
+   (SMT) y se reparten el mismo L1/L2; el despachador y Docker también
+   necesitan CPU. Además, el
    gaussiano y el resto de la cadena son sensibles al ancho de banda de memoria
    (en la otra máquina, la cadena completa del motor llega solo a
    $S(8)=2.16$, ver [02-motor.md](./02-motor.md) §5). Este efecto solo, sin
@@ -412,8 +413,8 @@ vCPU es un hilo de hardware (dos vCPU son un núcleo físico con SMT).
 > 67 MiB de salida). Con 1 GiB hay un margen de unas 3 veces. En GKE ese fallo
 > habría invalidado una corrida con el clúster ya encendido.
 
-Los nodos son `e2-standard-4` (4 vCPU, unos 3.5 asignables tras los pods del
-sistema). Una réplica (2 CPU) más el despachador (1 CPU) caben en un nodo; dos
+Los nodos son `e2-standard-4` (4 vCPU; unos 3.9 asignables y alrededor de 3.5 libres
+tras los pods del sistema). Una réplica (2 CPU) más el despachador (1 CPU) caben en un nodo; dos
 réplicas no. Así cada réplica tiene su nodo y el reparto entre 3 réplicas no
 mide una sobresuscripción. Por eso el `Deployment` usa `maxSurge: 0`: no hay
 hueco para una réplica extra durante una actualización.
@@ -600,7 +601,7 @@ registra tal cual, sin estimar otro valor. El clúster existió unos 35 minutos
 partir de las marcas de las salidas), con 3 nodos `e2-standard-4`, un Cloud NAT
 y 3 discos de 30 GB. Un intento anterior, que falló sin crear ninguna VM, dejó
 un clúster en estado `ERROR` unos 11 minutos antes de borrarse. Frente al
-presupuesto de USD 50 por estudiante (el equipo dispone de entre 150 y 200), el
+presupuesto de USD 50 por estudiante (el equipo dispone de 150, 50 por cada uno de sus tres integrantes), el
 gasto fue de apenas **0.5 %** de un solo cupo ($0.25/50$). La cifra es del
 tablero y no distingue si se aplicó algún crédito.
 
@@ -770,7 +771,8 @@ distingue:
 | Ejecución manual (por defecto) | Publica | Exige el clúster: **falla** si no existe |
 | Falta de permisos | — | Falla (no se confunde «sin permiso» con «no existe») |
 
-Las imágenes se publican siempre: ocupan unos MB y quedan listas para el
+Las imágenes se publican siempre: cuestan muy poco (el tablero marca USD 0.00
+en Artifact Registry) y quedan listas para el
 próximo despliegue. Un `push` con el clúster apagado termina en verde, pero el
 resumen de la ejecución dice explícitamente que no se desplegó; **solo una
 ejecución con el clúster encendido es evidencia de despliegue** (§6.6).
@@ -895,8 +897,6 @@ externo con las redes autorizadas activas, `--enable-dns-access` dentro de
 
 Sin verificar:
 
-- El gasto de la sesión del clúster encendido (el tablero de facturación tarda en
-  actualizarse).
 - El campo `image_summary.digest` del resumen de `publicar`: el digest sí consta en
   el log de `docker push`, pero no se comprobó la tabla del resumen.
 - El Job `despachador` no se ejecuta en el flujo (solo se valida en seco); sus
@@ -1073,7 +1073,8 @@ El código de Python y de C++ **no cambió**; solo los manifiestos. Aun así, se
   del pod **no existe** `/var/run/secrets/kubernetes.io/serviceaccount`; los recursos quedaron
   con `ephemeral-storage` de 64Mi/256Mi; y el Job del despachador procesó 8/8 imágenes (lote
   reducido a 256x256 para la prueba) y escribió su fila en el PVC.
-- **No se desplegaron en GKE**: el clúster está apagado y esta tarea no gastó crédito.
+- En ese momento no se desplegaron en GKE, porque el clúster estaba apagado. Se
+  desplegaron después, en la tercera sesión (commit `dd852dc`, rollout 3/3, §6.6).
 
 ### 7.6 Coste y límites
 
@@ -1097,6 +1098,8 @@ corre de punta a punta en el ejecutor, sin secretos y sin Google Cloud. El anál
 poco más de 1 minuto y medio, desde el `up` hasta la exportación. Aviso del escáner: `Retrieving only
 language associated files` para el análisis de texto y secretos (inofensivo; no cambia el resultado).
 
-**Sin verificar:** el contenido del resumen (la tabla de medidas y la lista de hallazgos) y de los JSON
-del artefacto de esa corrida no se contrastó con los de la ejecución local.
+**Resumen contrastado después.** En una corrida posterior sobre `main` (commit `f1b21d4`), el resumen
+del flujo mostró las mismas cifras que el análisis local de después: puerta `OK`, 1 vulnerabilidad,
+0 *bugs*, 0 *code smells*, 846 líneas, 0.0 % de duplicación y el único hallazgo `python:S5332`.
+Los JSON del artefacto no se compararon uno a uno.
 Además, `cognitive_complexity` total del proyecto es 127 y no se atendió.

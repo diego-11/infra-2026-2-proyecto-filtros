@@ -12,8 +12,6 @@ Lo construido:
   GitHub Actions que lo automatiza;
 - SonarQube, con dos hallazgos corregidos.
 
-Los datos de gasto ya están completos (sección 8).
-
 ## 1. Los filtros y su corrección
 
 Los seis filtros del motor —escala de grises, caja, gaussiano separable, Sobel,
@@ -42,13 +40,14 @@ Las cifras completas están en [02-motor.md](./02-motor.md) y en
 | Los histogramas privados vencen al acumulador compartido | 5.0 ms contra 54.2 ms con 8 hilos (10.8×) |
 | La cadena del lote escala menos que sus filtros | $S(8)=2.16$, $E(8)=0.27$ |
 
-La conclusión técnica es que el límite no es el número de núcleos sino la
-memoria. El gaussiano es el filtro que peor escala porque escribe y relee un
-intermedio de cientos de MiB; recorrerlo por bloques de filas reduce el tráfico
-y el RSS a la cuarta parte. El acumulador compartido con `atomic` muestra el
-otro extremo: agregar hilos a una misma línea de caché serializa el trabajo y
-puede ser más lento que un solo hilo. En la cadena, el gaussiano domina el
-tiempo y arrastra el speedup del conjunto.
+La conclusión técnica es que el manejo de la memoria pesa tanto como el número
+de núcleos. El gaussiano es el filtro que peor escala porque necesita un
+intermedio de cientos de MiB; procesarlo por bloques de filas, con un intermedio
+pequeño por hilo, baja el RSS a la cuarta parte. El acumulador compartido con
+`atomic` muestra otro problema: los hilos se estorban sobre los mismos
+contadores, tanto que con 8 hilos (54.2 ms) es más lento que el histograma
+privado con uno solo (18.9 ms). En la cadena, el gaussiano domina el tiempo y
+arrastra el speedup del conjunto.
 
 ## 3. El servicio: Compose y GKE
 
@@ -115,6 +114,10 @@ una sola IP). Lo que cambió en el rendimiento:
   Compatible con el despachador, el reparto aleatorio de `kube-proxy` y la cola
   final del lote, sin que se haya medido cuál pesa más.
 
+Una tercera sesión, ya con el commit final, añadió un punto con 2 réplicas
+([03-despliegue.md](./03-despliegue.md) §5.5): de 1 a 2 réplicas el escalado fue
+casi lineal (1.99), pero de 2 a 3 el lote solo mejoró 12 %. La causa no se aisló.
+
 ### 3.2 Hilos frente a réplicas
 
 Una segunda sesión en GKE varió los hilos por réplica (`OMP_NUM_THREADS` de 1 a
@@ -161,18 +164,18 @@ fracciones que siguen salen de las cifras ya presentadas y se marcan como
 
 | Capa | Qué limita | Evidencia |
 |---|---|---|
-| Un filtro dentro del motor | Ancho de banda de memoria, no los núcleos | $E(8)$ del gaussiano: 0.23; con bloques de filas, 0.46 ([02-motor.md](./02-motor.md) §5 y §8) |
+| Un filtro dentro del motor | La memoria, además del número de núcleos físicos | $E(8)$ del gaussiano: 0.23; con bloques de filas, 0.46 ([02-motor.md](./02-motor.md) §5 y §8) |
 | Un trabajador con 1 imagen a la vez | CPU del motor | El lote coincide con $64\,t_m$: $64\times43.0\,\text{ms}=2.75$ s frente a 2.66–2.82 s medidos |
 | Varios trabajadores en una máquina | Competencia por núcleos y caché entre motores, más el despachador | El motor por imagen sube de 43.0 a 57.2 ms; $S=2.37$ en vez de 4 |
 | Varias réplicas en nodos distintos | El despachador, el reparto por conexión y la cola final | El motor por imagen casi no cambia (48.6 a 47.5 ms), pero 0.30 s del lote (23 %) no son motor |
 
 **CPU frente a memoria.** Dentro del motor, `gris`, `caja` y `sobel` recorren la
-imagen una vez y rinden $E(8)$ entre 0.45 y 0.53: el cómputo por píxel es
-pequeño y el bus de memoria se satura antes que los núcleos. El gaussiano
-separable lo hace evidente porque escribe y relee 384 MiB de intermedio
-($E(8)=0.23$); al recorrerlo por bloques el intermedio cabe en caché y el
-speedup pasa de 1.88 a 3.67. Es la misma limitación que reaparece, con otra
-forma, cuando cuatro motores comparten una máquina.
+imagen una vez y rinden $E(8)$ entre 0.45 y 0.53; con 8 hilos sobre 6 núcleos
+físicos y una memoria compartida no se espera mucho más, aunque el ancho de
+banda no se midió. El gaussiano separable rinde bastante menos porque necesita
+384 MiB de intermedio ($E(8)=0.23$); al procesarlo por bloques, con un intermedio
+pequeño por hilo, el speedup pasa de 1.88 a 3.67. La competencia por núcleos y
+memoria reaparece, con otra forma, cuando cuatro motores comparten una máquina.
 
 **Entrada/salida y red.** Cada imagen de $1024\times1024$ viaja como unos 3 MiB de
 entrada (PPM) y vuelve como 1 MiB (PGM). Con el throughput medido, el
@@ -210,7 +213,7 @@ diseño.
 | Intento | Qué pasó | Qué se hizo | Evidencia |
 |---|---|---|---|
 | Histograma con un acumulador compartido (`atomic`) | No escala: con 4 hilos (61.5 ms) tarda más que con 2 (58.6 ms); $E(8)=0.18$. Todos los hilos incrementan las mismas líneas de caché | Un histograma privado por hilo, con relleno de 64 bytes contra el *false sharing*: 10.8× más rápido con 8 hilos | [02-motor.md](./02-motor.md) §7 |
-| Gaussiano separable recorrido en dos pasadas completas | Es el filtro que peor escala ($E(8)=0.23$) porque el intermedio no cabe en caché | Variante por bloques de filas: 2.57× más rápida con 8 hilos | [02-motor.md](./02-motor.md) §8 |
+| Gaussiano separable recorrido en dos pasadas completas | Es el filtro que peor escala ($E(8)=0.23$) por su intermedio de 384 MiB | Variante por bloques de filas: 2.57× más rápida con 8 hilos | [02-motor.md](./02-motor.md) §8 |
 | Medir con `perf` | No está instalado en el entorno WSL2 de las mediciones | Se usó `/usr/bin/time -v` (RSS, fallos de página, tiempo de sistema) | [02-motor.md](./02-motor.md) §8.2 |
 | Despachador con 256 MiB de memoria | El Job murió con `OOMKilled`: el límite del cgroup también cuenta la caché de página de los ~270 MiB del lote, y su memoria anónima es de ~37 MiB | 1 GiB de límite (margen de 3 veces); se descubrió en la prueba local y no en GKE | [03-despliegue.md](./03-despliegue.md) §5.2 |
 | `TRABAJADORES=auto` detrás de un `Service` | Detrás de un `ClusterIP` el DNS devuelve una sola IP virtual, así que declaraba siempre 1 trabajador | En la nube el valor es explícito: `medir.sh` lo toma de las réplicas listas | [03-despliegue.md](./03-despliegue.md) §5.3 |
@@ -224,9 +227,9 @@ diseño.
 ## 6. Límites técnicos encontrados
 
 - **Ley de Amdahl y ancho de banda de memoria.** Con 8 hilos la cadena completa
-  llega a $S(8)=2.16$ ($f\approx0.62$): la etapa más costosa, el gaussiano,
+  llega a $S(8)=2.16$ ($f\approx0.61$): la etapa más costosa, el gaussiano,
   fija el techo. El barrido secuencial de Otsu pesa menos del 0.1 % y no es la
-  causa; lo es el tráfico de memoria ([02-motor.md](./02-motor.md) §9).
+  causa; lo es el trabajo de memoria del intermedio ([02-motor.md](./02-motor.md) §5.4 y §9).
 - **Hilos de hardware compartidos.** En el motor, 8 hilos sobre 6 núcleos
   físicos comparten L1/L2. En GCP, un vCPU es un hilo de hardware y los 4 vCPU
   de un `e2-standard-4` son 2 núcleos físicos con SMT; es la hipótesis más
@@ -284,7 +287,7 @@ confirmaría.
 9. **TLS entre pods** (malla de servicio o equivalente), que cerraría el hallazgo
    abierto `python:S5332`.
 
-## 8. Limitaciones y datos pendientes
+## 8. Limitaciones
 
 - **Gasto en GKE.** La primera sesión costó USD 0.25 según el tablero de
   facturación (Compute Engine 0.16, Kubernetes Engine 0.05, Networking 0.03),
@@ -303,32 +306,30 @@ confirmaría.
   nodos de 4 vCPU), y no se averiguó por qué el tercer hilo no mejora el lote.
 - **Variación entre sesiones de ≈ 5–8 %** en la misma configuración (1 réplica y
   2 hilos: 3.157 s y 2.897 s), así que solo se comparan cifras de una misma sesión.
-- **GitHub Actions (sección 8): verificado en GitHub.** El flujo compila
+- **GitHub Actions: verificado en GitHub.** El flujo compila
   con `-Wall -Wextra -Werror`, ejecuta las pruebas de corrección (paralelo contra
   secuencial, byte a byte) y las del servicio, publica las imágenes con
   `${{ github.sha }}` y despliega con `kubectl rollout status`
   ([03-despliegue.md](./03-despliegue.md) §6). Se verificaron en GitHub la
   autenticación con Workload Identity Federation, la publicación, el acceso al
-  clúster por el punto DNS y el `rollout` 3/3 (corrida `47551688422`), y con el
+  clúster por el punto DNS y el `rollout` 3/3 (corridas `47551688422` y, con el commit
+  final, `47701347083`), y con el
   clúster apagado el flujo publica pero declara que no desplegó (corrida
   `47547942806`). Del flujo no queda nada pendiente.
-- **SonarQube (sección 9): análisis local, sin C++.** Se analizó con la imagen oficial
+- **SonarQube: sin análisis de C++.** Se analizó con la imagen oficial
   `sonarqube:community` y el escáner oficial ([03-despliegue.md](./03-despliegue.md) §7): 6
   hallazgos antes, 1 después de corregir dos reglas de Kubernetes (token de la API montado sin
   uso y falta de límite de disco efímero). La edición Community **no analiza C++**, así que el
   motor queda sin análisis de Sonar y se controla solo con `-Wall -Wextra -Werror` y las
   pruebas byte a byte. Queda abierto `python:S5332` (HTTP sin TLS entre pods, aceptado por ser
   tráfico interno `ClusterIP`). El flujo `calidad.yml`, que repite el análisis con el contenedor dentro del ejecutor de GitHub, se ejecutó en GitHub (corrida `47557697725`, [03-despliegue.md](./03-despliegue.md) §7.6), sin secretos y con la evidencia como artefacto.
-- **Dos máquinas distintas.** Las mediciones del motor (Ryzen 5 4600G, WSL2) y
-  las del servicio (Ryzen 5 5500U, Ubuntu nativo) salen de equipos diferentes;
-  sus cifras absolutas no se comparan.
 - **El despachador no se aisló.** No hay una medición que separe cuánto del
   tiempo con 4 trabajadores es despachador, red o cola final.
 - **Solo 5 corridas por configuración**, con una dispersión de 2.634–2.818 s
   (1 trabajador) y 1.047–1.177 s (4 trabajadores).
 - **La cadena del servicio usa el gaussiano separable sin bloques.**
-  `gaussiano_bloques` produce los mismos bytes y escala mejor. Falta decidir
-  si se adopta en la cadena del lote.
+  `gaussiano_bloques` produce los mismos bytes y escala mejor, pero no se
+  adoptó en la cadena; queda como mejora (§7, punto 1).
 
 ## 9. Cierre
 

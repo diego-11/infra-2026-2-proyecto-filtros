@@ -23,7 +23,7 @@ cálculo no obligue a coordinar el acceso a disco.
   resultado sale por `stdout` (`leer_flujo` / `escribir_flujo`), **sin archivos temporales**.
 - Ante una cadena de filtros inválida o desconocida el motor escribe `motor: <motivo>`
   en `stderr` y sale con código distinto de `0`; la capa Python lo traduce en un error de la petición.
-- `motor --salud` imprime `motor ok hilos=<N>` y sale con código `0`; se usa como comprobación de vida.
+- `motor --salud` imprime `motor ok hilos=<N>` y sale con código `0`; se usa como comprobación de disponibilidad (`/readyz`).
 - No guarda estado entre peticiones ni declara volúmenes. Cualquier réplica puede atender cualquier imagen.
 - `servidor.py` atiende HTTP y `motor_cli.py` lanza el binario. El contrato está en la sección 6.
 - Cada réplica tiene un presupuesto fijo de CPU:
@@ -139,7 +139,7 @@ los mensajes de error son texto plano UTF-8.
 | `POST /procesar?filtros=<f1,f2,...>` | Aplica la cadena de filtros a la imagen del cuerpo | `200`, `application/octet-stream`, imagen resultante en crudo |
 | `GET /healthz` | *Liveness*: el proceso está vivo (no consulta el motor) | `200` |
 | `GET /readyz` | *Readiness*: el binario `motor` existe y `motor --salud` termina con código `0` | `200` si está listo, `503` si no |
-| `GET /salud` | Alias **obsoleto** de `/readyz`, conservado por compatibilidad con 5.1 | igual que `/readyz` |
+| `GET /salud` | Alias **obsoleto** de `/readyz`, conservado por compatibilidad con una versión anterior | igual que `/readyz` |
 
 ### 6.1 `POST /procesar`
 
@@ -169,7 +169,7 @@ los mensajes de error son texto plano UTF-8.
 | `404` / `405` | Ruta inexistente / método no permitido (cabecera `Allow`) |
 | `408` | El cliente no envió el cuerpo a tiempo |
 | `411` | Falta `Content-Length` o se usó `Transfer-Encoding` |
-| `413` | Imagen mayor que `MAX_IMAGEN_BYTES` (por defecto 64 MiB); se decide por la cabecera, sin leer el cuerpo |
+| `413` | Imagen mayor que `MAX_IMAGEN_BYTES` (por defecto 64 MiB); se decide por `Content-Length`, sin leer el cuerpo |
 | `415` | `Content-Type` distinto de `application/octet-stream` |
 | `500` | Fallo interno del motor (señal, código inesperado, sin salida) |
 | `503` | Motor ausente o no ejecutable, o réplica ocupada: los `MAX_EN_VUELO` cupos siguieron ocupados durante `ESPERA_COLA_S` segundos (con `Retry-After: 1`) |
@@ -291,7 +291,8 @@ de cola, de a lo sumo $c$ imágenes al final.
 
 1. **Preparación** (`PREPARAR_LOTE`). En `auto`, si `entrada/` no tiene imágenes, genera `LOTE_IMAGENES` (64 por defecto) de
    $1024 \times 1024$ con semillas $0 \dots N-1$ (`img_0000.ppm …`), usando `generar`. Nunca sobrescribe imágenes existentes; con
-   `solo` completa las que falten y termina.
+   `solo` completa las que falten y termina. Una limitación: si el proceso se interrumpe mientras genera, al relanzarlo en
+   `auto` ya hay imágenes y no completa las faltantes; hay que vaciar `entrada/` o correr antes con `solo`.
 2. **Espera**. Consulta `GET /readyz` hasta recibir `200` (máximo `ESPERA_LISTO_S`).
 3. **Reparto**. Envía cada imagen con `POST /procesar?filtros=<cadena>` (`FILTROS`, por defecto `gris,gaussiano,sobel,otsu`).
 4. **Salida**. Escribe cada resultado en `salida/` con el nombre de la entrada y extensión `.pgm` o `.ppm` según el número mágico
@@ -364,7 +365,7 @@ de la biblioteca estándar. El generador de la imagen de medición también est�
 | El motor en C++ **no pasa por el análisis de SonarQube** | La edición Community no analiza C++ (el servidor lo avisa). Se compensa con la compilación `-Wall -Wextra -Werror` y las pruebas byte a byte | [03-despliegue.md](./03-despliegue.md) §7.1 |
 | Los dos hallazgos corregidos con antes y después están en manifiestos de Kubernetes, no en Python | El único hallazgo en Python (`python:S5332`, HTTP sin TLS) es una decisión de diseño aceptada para tráfico interno `ClusterIP`, no un defecto que se corrija con un cambio de código | [03-despliegue.md](./03-despliegue.md) §7.4 |
 | `-Werror` en el flujo de Actions y en los `Dockerfile`, y no en el `Makefile` | Es más estricto que `-Wall -Wextra`: ninguna imagen ni ejecución del flujo avanza con un aviso. En local el `Makefile` usa las banderas del enunciado | [03-despliegue.md](./03-despliegue.md) §1 y §6.1 |
-| Las mediciones salen de tres máquinas distintas (motor, servicio local y GKE) | Es el equipo disponible de cada integrante; por eso solo se comparan tendencias y no cifras absolutas | [02-motor.md](./02-motor.md) §4 y [03-despliegue.md](./03-despliegue.md) §4.4 y §5.5 |
+| Las mediciones salen de tres máquinas distintas (motor, servicio local y GKE) | Cada parte se midió en el entorno que había disponible; por eso solo se comparan tendencias y no cifras absolutas | [02-motor.md](./02-motor.md) §4 y [03-despliegue.md](./03-despliegue.md) §4.4 y §5.5 |
 | Nodos privados con Cloud NAT y redes autorizadas en GKE | La política de la organización prohíbe VM con IP pública | [03-despliegue.md](./03-despliegue.md) §5.4 |
 | Workload Identity Federation en vez de una llave JSON de cuenta de servicio | Evita guardar una credencial de larga duración en GitHub y en el repositorio | [03-despliegue.md](./03-despliegue.md) §6.3 |
 | Una sesión adicional de GKE variando los hilos por réplica (`mediciones/servicio-hilos.csv`) | Responde con datos si conviene más hilos o más réplicas, más allá de los cuatro escenarios pedidos | [03-despliegue.md](./03-despliegue.md) §5.6 |

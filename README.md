@@ -16,12 +16,8 @@ despachador que reparte el lote entre varios trabajadores.
 | Nombre completo | Código estudiantil | Correo institucional |
 |---|---|---|
 | Diego Andrés Bolaños | 2379918 | [diego.isiquita@correounivalle.edu.co] |
-| Nicolás Chaparro | 2380530 | [PENDIENTE: correo institucional] |
+| Nicolás Chaparro | 2380530 | nicolas.chaparro@correounivalle.edu.co |
 | Josué Jacinto Zambrano | 2380741 | [josue.zambrano@correounivalle.edu.co] |
-
-> **Antes de entregar:** escribir el correo institucional de cada integrante y
-> comprobar que los nombres estén completos (con ambos apellidos), tal como
-> figuran en la matrícula.
 
 El informe está en [`docs/README.md`](docs/README.md): allí están el índice de sus
 cuatro archivos y la tabla que dice en qué sección se atiende cada criterio.

@@ -145,7 +145,7 @@ La prueba de corrección es el comparador byte a byte del repositorio
   con histograma compartido coincidan con su versión de referencia, el primero
   y el último con 1 y 8 hilos;
 - que la cadena completa `gris,gaussiano,sobel,otsu` sea idéntica con 1, 2, 4
-  y 8 hilos.
+  y 8 hilos;
 - que una cabecera que declara más píxeles de los que hay se rechace sin
   reservar la memoria declarada (§3.1).
 
@@ -279,12 +279,18 @@ obtiene con `./motor gris medicion.ppm medicion.pgm`.
 ### 5.4 Lectura de las cifras
 
 - **El gaussiano es el filtro que peor escala**: su eficiencia cae a 0.23 con
-  8 hilos. La causa es la memoria, no el cómputo: el intermedio $T$ ocupa
-  $4096\cdot4096\cdot3\cdot8 = 402\,653\,184$ bytes (≈384 MiB) y la pasada
-  vertical lo relee cinco veces por fila. Por eso es el candidato de la
-  optimización de localidad de la sección 8.
-- **Sobel escala bien** (eficiencia 0.45), porque cada fila lee tres filas
-  contiguas y estas caben en caché; el cuello de botella es el ancho de banda.
+  8 hilos. La causa está en la memoria más que en el cómputo: el intermedio $T$
+  ocupa $4096\cdot4096\cdot3\cdot8 = 402\,653\,184$ bytes (≈384 MiB). Además,
+  un solo hilo lo crea y lo inicializa dentro del tramo cronometrado, y esa
+  parte no se reparte (en una comprobación posterior en otro equipo, un Ryzen 5
+  5500U, solo crear y liberar un arreglo de ese tamaño tomó cientos de ms). No
+  se midió cuánto pesa cada causa en la máquina de estas tablas. Por eso es el
+  candidato de la optimización de localidad de la sección 8.
+- **Sobel escala mucho mejor que el gaussiano** ($S(8)=3.62$, eficiencia 0.45):
+  cada fila lee tres filas contiguas y no necesita un intermedio.
+- **Con $p=8$ hay más hilos que núcleos físicos** (8 frente a 6), así que
+  algunos comparten núcleo; es una de las razones de que la eficiencia a 8 hilos
+  quede cerca de 0.5 o menos.
 - **Otsu y la ecualización tienen tiempos absolutos pequeños** (5.0 y 4.7 ms
   con 8 hilos) y una eficiencia de 0.47 y 0.40. Su histograma es una reducción
   de 256 contadores y el resto es un recorrido de memoria.
@@ -338,8 +344,9 @@ byte a byte.
 | 4 | 8.3 ms | 61.5 ms | 7.4× |
 | 8 | 5.0 ms | 54.2 ms | 10.8× |
 
-El acumulador compartido no escala: $S(8)=1.47$ y $E(8)=0.18$. Cada incremento
-toma la misma línea de caché y el `atomic` serializa a los hilos; por eso el
+El acumulador compartido no escala: $S(8)=1.47$ y $E(8)=0.18$. Todos los hilos
+incrementan los mismos 256 contadores, y cada `atomic` obliga a pasar la línea
+de caché de un núcleo a otro; por eso el
 tiempo con 4 hilos (61.5 ms) es incluso peor que con 2 (58.6 ms). Los
 histogramas privados sí escalan ($S(8)=3.74$, $E(8)=0.47$). El relleno de 8
 contadores (64 bytes) entre histogramas evita que el último contador de un
@@ -356,9 +363,9 @@ completo (`gaussiano_bloques`).
 Para cada bloque de 32 filas se calcula el horizontal solo de las filas que
 hacen falta (el bloque más dos de halo arriba y dos abajo) en un intermedio
 privado del hilo. La pasada vertical consume ese bloque de inmediato, de modo
-que el intermedio cabe en caché y no se escribe y relee la imagen entera. El
-halo se recalcula: es trabajo redundante pequeño (4 filas de 32) a cambio de
-no tocar memoria principal. La salida es idéntica a la separable porque el
+que cada hilo reutiliza un intermedio pequeño y nunca se crea el de la imagen
+entera. El halo se recalcula: es trabajo redundante pequeño (4 filas de 32) a
+cambio de usar mucha menos memoria. La salida es idéntica a la separable porque el
 horizontal no cambia y el vertical suma los mismos cinco valores.
 
 ### 8.1 Antes y después
@@ -378,9 +385,11 @@ El speedup del filtro pasa de $S(8)=1.88$ a $S(8)=3.67$, y la eficiencia de
 Antes, la pasada horizontal escribía los 384 MiB de $T$ y la vertical los
 recorría cinco veces por fila: el tráfico a memoria principal era de varios
 cientos de MiB por pasada. Después, cada hilo trabaja con un intermedio de
-$(32+4)$ filas, es decir $36\cdot4096\cdot3\cdot8\approx3.5$ MiB, y lo consume
-antes de pasar al siguiente bloque. El volumen de datos que se escribe y se
-vuelve a leer baja en un factor cercano al número de bloques.
+$(32+4)$ filas, es decir $36\cdot4096\cdot3\cdot8\approx3.5$ MB, y lo consume
+antes de pasar al siguiente bloque. Se calcula casi lo mismo (más el halo), pero
+la memoria que hay que reservar y tocar para el intermedio baja de 384 MiB a
+unos 27 MiB con 8 hilos. Esos 27 MiB no caben enteros en la L3 de 4 MiB; la
+ganancia viene de reutilizar un espacio pequeño.
 
 La evidencia del cambio se midió con `/usr/bin/time -v` (la misma corrida,
 8 hilos, dos repeticiones):
@@ -395,8 +404,8 @@ del proceso, por eso no coincide con $T(8)$ del arnés; lo que se compara es el
 cambio entre las dos versiones. El RSS baja a la cuarta parte (3.8× menos), los
 fallos de página menores bajan 5× y el tiempo de sistema baja 6×: menos
 páginas tocadas y menos presión sobre el asignador explican la mejora. El
-porcentaje de CPU pasa de 274 % a 589 %, señal de que la versión por bloques
-pasa menos tiempo esperando memoria.
+porcentaje de CPU pasa de 274 % a 589 %, señal de que en la versión por bloques
+los hilos pasan mucho menos tiempo ociosos.
 
 La salida cruda de las dos corridas quedó en
 `mediciones/evidencias/perfil-gaussiano.txt` y
@@ -406,20 +415,21 @@ instalado en este entorno WSL, así que la herramienta documentada es
 
 ## 9. Fracción secuencial y Ley de Amdahl
 
-El barrido de los 255 umbrales de Otsu es la única parte que queda
-deliberadamente secuencial. Comparado con el recorrido de $16\,777\,216$
-píxeles, su peso es menor que 0.1 %, así que no explica la caída de
-eficiencia.
+De los filtros, quedan deliberadamente secuenciales el barrido de los 255
+umbrales de Otsu y la tabla de 256 valores de la ecualización. Comparados con el
+recorrido de $16\,777\,216$ píxeles, su peso es menor que 0.1 %, así que no
+explican la caída de eficiencia.
 
 Si se despeja la fracción paralelizable $f$ de $S(p)=1/((1-f)+f/p)$ con las
 cifras medidas:
 
 - gaussiano separable, $S(8)=1.88$: $f\approx0.53$; casi la mitad del tiempo
-  no escala por el tráfico del intermedio de 384 MiB.
+  no escala, por el intermedio de 384 MiB (§5.4).
 - gaussiano por bloques, $S(8)=3.67$: $f\approx0.83$, es decir, un 17 % del
-  tiempo no escala. Ese 17 % es el tráfico de memoria y no el barrido de Otsu.
+  tiempo no escala. Es compatible con el acceso a memoria y con tener 8 hilos
+  sobre 6 núcleos, pero no se aisló.
 - Otsu con histograma privado, $S(8)=3.74$: $f\approx0.84$.
-- cadena completa, $S(8)=2.16$: $f\approx0.62$; el límite lo pone el gaussiano,
+- cadena completa, $S(8)=2.16$: $f\approx0.61$; el límite lo pone el gaussiano,
   que es la etapa más costosa.
 
 ## 10. Reproducir las mediciones
